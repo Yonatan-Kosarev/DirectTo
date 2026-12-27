@@ -14,7 +14,16 @@ final _flightRepo = FlightRepository(_networkService);
 final _weatherService = WeatherService();
 
 final _router = Router()
-  ..get('/', (Request req) => Response.ok('Hello, World!\n'))
+  ..get('/', (Request req) async {
+  final file = File('client/index.html');
+  if (!await file.exists()) {
+    return Response.notFound('client/index.html not found');
+  }
+  return Response.ok(
+    await file.readAsString(),
+    headers: {'Content-Type': 'text/html; charset=utf-8'},
+  );
+})
   ..get('/echo/<value>', (Request req) {
     final value = req.params['value'] ?? '';
     return Response.ok('$value\n');
