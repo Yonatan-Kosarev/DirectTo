@@ -20,63 +20,63 @@
   <script src="https://unpkg.com/@joergdietrich/leaflet.terminator@1.0.0/L.Terminator.js"></script>
 
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            shell: '#15101C',
-            panel: '#231C2B',
-            card: '#2A2233',
-            inset: '#1C1624',
-            mapbg: '#101827',
-            border: '#443753',
-            amber: '#E2B44A',
-            neon: '#D4FF33',
-            coral: '#FF5E7E',
-            emerald: '#10B981',
-            sky: '#38BDF8'
-          },
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          }
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          shell: '#1E1728',           /* Lifted from #15101C */
+          panel: '#2C2338',           /* Lifted from #231C2B */
+          card: '#372C45',            /* Lifted from #2A2233 */
+          inset: '#241C2E',           /* Lifted from #1C1624 */
+          mapbg: '#141F33',           /* Lifted from #101827 */
+          border: '#5C4B72',          /* Lifted from #443753 */
+          amber: '#F2C554',           /* Brighter from #E2B44A */
+          neon: '#DCFF5C',            /* Brighter from #D4FF33 */
+          coral: '#FF7090',           /* Brighter from #FF5E7E */
+          emerald: '#1AD194',         /* Brighter from #10B981 */
+          sky: '#56CCF8'              /* Brighter from #38BDF8 */
+        },
+        fontFamily: {
+          sans: ['Inter', 'sans-serif'],
+          mono: ['JetBrains Mono', 'monospace']
         }
       }
-    };
-  </script>
+    }
+  };
+</script>
 
   <style>
-    body { background-color: #15101C; color: #F3F4F6; overflow: hidden; }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: #1C1624; }
-    ::-webkit-scrollbar-thumb { background: #443753; border-radius: 3px; }
-    .dark-radar-tiles {
-      filter: invert(100%) hue-rotate(195deg) brightness(82%) contrast(95%);
-    }
-    input[type="range"] {
-      accent-color: #E2B44A;
-      height: 4px;
-    }
-    .leaflet-container { background: #101827 !important; }
-    .ac-marker {
-      background: transparent;
-      border: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .fir-tooltip {
-      background: rgba(28, 22, 36, 0.92);
-      border: 1px solid #10B981;
-      color: #F3F4F6;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    }
-    .fir-tooltip::before { display: none; }
-  </style>
+  body { background-color: #1E1728; color: #F9FAFB; overflow: hidden; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: #241C2E; }
+  ::-webkit-scrollbar-thumb { background: #5C4B72; border-radius: 3px; }
+  .dark-radar-tiles {
+    filter: invert(100%) hue-rotate(195deg) brightness(90%) contrast(94%);
+  }
+  input[type="range"] {
+    accent-color: #F2C554;
+    height: 4px;
+  }
+  .leaflet-container { background: #141F33 !important; }
+  .ac-marker {
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fir-tooltip {
+    background: rgba(36, 28, 46, 0.94);
+    border: 1px solid #1AD194;
+    color: #F9FAFB;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  .fir-tooltip::before { display: none; }
+</style>
 </head>
 <body class="h-screen flex flex-col font-sans select-none">
 
@@ -318,15 +318,15 @@
             <div class="flex items-center gap-2 text-xs font-bold text-neon tracking-wider">
               <i data-lucide="radar" class="w-4 h-4"></i> <span>RADAR OVERLAY</span>
             </div>
-            <span id="overlay-badge" class="text-[9px] font-mono bg-inset text-gray-400 border border-border px-1.5 py-0.5 rounded font-bold">SYNCING</span>
+            <span id="overlay-badge" class="text-[9px] font-mono bg-inset text-gray-400 border border-border px-1.5 py-0.5 rounded font-bold">OFF</span>
           </div>
 
           <div>
             <span class="text-[9px] font-mono text-gray-400 uppercase block">NETWORK FEED</span>
             <div class="grid grid-cols-3 bg-inset p-0.5 rounded border border-border text-[10px] font-bold mt-1">
-              <button data-feed="vatsim" type="button" class="feed-pill bg-amber text-shell rounded py-1">VATSIM</button>
+              <button data-feed="vatsim" type="button" class="feed-pill text-gray-300 rounded py-1">VATSIM</button>
               <button data-feed="ivao" type="button" class="feed-pill text-gray-300 rounded py-1 hover:text-white">IVAO</button>
-              <button data-feed="off" type="button" class="feed-pill text-gray-300 rounded py-1 hover:text-white">OFF</button>
+              <button data-feed="off" type="button" class="feed-pill bg-amber text-shell rounded py-1">OFF</button>
             </div>
           </div>
 
@@ -342,15 +342,15 @@
           <div class="space-y-1.5 pt-1.5 border-t border-border text-xs">
             <label class="flex items-center justify-between cursor-pointer">
               <span class="flex items-center gap-2 text-gray-100"><i data-lucide="shield" class="w-3.5 h-3.5 text-amber"></i> Controlled FIR Sectors</span>
-              <input type="checkbox" id="toggle-fir" checked class="accent-amber rounded" />
+              <input type="checkbox" id="toggle-fir"  class="accent-amber rounded" />
             </label>
             <label class="flex items-center justify-between cursor-pointer">
               <span class="flex items-center gap-2 text-gray-100"><i data-lucide="plane" class="w-3.5 h-3.5 text-amber"></i> Live Airborne Traffic</span>
-              <input type="checkbox" id="toggle-traffic" checked class="accent-amber rounded" />
+              <input type="checkbox" id="toggle-traffic"  class="accent-amber rounded" />
             </label>
             <label class="flex items-center justify-between cursor-pointer">
               <span class="flex items-center gap-2 text-gray-100"><i data-lucide="sun-moon" class="w-3.5 h-3.5 text-amber"></i> Solar line</span>
-              <input type="checkbox" id="toggle-solar" checked class="accent-amber rounded" />
+              <input type="checkbox" id="toggle-solar"  class="accent-amber rounded" />
             </label>
             <label class="flex items-center justify-between cursor-pointer">
               <span class="flex items-center gap-2 text-gray-100"><i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-amber"></i> Weather Radar</span>
@@ -557,7 +557,7 @@
             <a href="https://www.ivao.aero/" target="_blank" class="text-amber hover:underline">IVAO Network</a>
           </div>
           <p class="text-[10px] text-gray-400 leading-relaxed">
-            For flight simulation use only. Not intended for real-world navigation or dispatch.
+            Hello 🐱
           </p>
         </div>
       </div>
@@ -1288,6 +1288,8 @@
 
     // 8. Leaflet Map, Style Switcher, Solar Terminator, Weather Radar & Temp Map
     const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([30.0, 15.0], 3);
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank">Leaflet</a>');
+    
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     const tileLayers = {
@@ -1316,7 +1318,7 @@
       fillOpacity: 0.45,
       color: '#E2B44A',
       weight: 1.2
-    }).addTo(map);
+    });
 
     document.getElementById('toggle-solar').addEventListener('change', e => {
       e.target.checked ? solarTerminator.addTo(map) : map.removeLayer(solarTerminator);
@@ -1448,7 +1450,7 @@
     const toggleFir = document.getElementById('toggle-fir');
     const toggleTraffic = document.getElementById('toggle-traffic');
 
-    let activeFeed = 'vatsim';
+    let activeFeed = 'off';
     let lastNetworkData = { pilots: [], controllers: [] };
     let firGeoJson = null;
     let firNameMap = new Map();
