@@ -15,6 +15,9 @@ RUN dart build cli --target bin/server.dart -o output
 FROM scratch
 COPY --from=build /runtime/ /
 COPY --from=build /app/output/bundle/ /app/
+COPY --from=build /app/client /app/client
+COPY --from=build /app/data /app/data
+WORKDIR /app
 
 # Start server.
 EXPOSE 8080
