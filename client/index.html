@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DIRECTTO — Based on Real-World Flights Database</title>
+  <title>DIRECTTO — Real-World Flights Dispatcher</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20,83 +20,255 @@
   <script src="https://unpkg.com/@joergdietrich/leaflet.terminator@1.0.0/L.Terminator.js"></script>
 
   <script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          shell: '#1E1728',           /* Lifted from #15101C */
-          panel: '#2C2338',           /* Lifted from #231C2B */
-          card: '#372C45',            /* Lifted from #2A2233 */
-          inset: '#241C2E',           /* Lifted from #1C1624 */
-          mapbg: '#141F33',           /* Lifted from #101827 */
-          border: '#5C4B72',          /* Lifted from #443753 */
-          amber: '#F2C554',           /* Brighter from #E2B44A */
-          neon: '#DCFF5C',            /* Brighter from #D4FF33 */
-          coral: '#FF7090',           /* Brighter from #FF5E7E */
-          emerald: '#1AD194',         /* Brighter from #10B981 */
-          sky: '#56CCF8'              /* Brighter from #38BDF8 */
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            shell: '#0F1419',
+            panel: '#171D24',
+            border: '#2A333D',
+            text: '#E6EAF0',
+            muted: '#9AA5B1',
+            amber: '#F2B134',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
         },
-        fontFamily: {
-          sans: ['Inter', 'sans-serif'],
-          mono: ['JetBrains Mono', 'monospace']
-        }
-      }
-    }
-  };
-</script>
+      },
+    };
+  </script>
 
   <style>
-  body { background-color: #1E1728; color: #F9FAFB; overflow: hidden; }
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
-  ::-webkit-scrollbar-track { background: #241C2E; }
-  ::-webkit-scrollbar-thumb { background: #5C4B72; border-radius: 3px; }
-  .dark-radar-tiles {
-    filter: invert(100%) hue-rotate(195deg) brightness(90%) contrast(94%);
-  }
-  input[type="range"] {
-    accent-color: #F2C554;
-    height: 4px;
-  }
-  .leaflet-container { background: #141F33 !important; }
-  .ac-marker {
-    background: transparent;
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .fir-tooltip {
-    background: rgba(36, 28, 46, 0.94);
-    border: 1px solid #1AD194;
-    color: #F9FAFB;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  }
-  .fir-tooltip::before { display: none; }
-</style>
+    body {
+      background-color: #0F1419;
+      color: #E6EAF0;
+      overflow: hidden;
+    }
+
+    /* Subtle dark scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0F1419; }
+    ::-webkit-scrollbar-thumb { background: #2A333D; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3D4A58; }
+
+    /* Unified flat button style */
+    .ui-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid #2A333D;
+      background-color: #0F1419;
+      color: #E6EAF0;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+    }
+    .ui-btn:hover:not(:disabled) {
+      border-color: #F2B134;
+    }
+    .ui-btn.is-active {
+      background-color: #F2B134;
+      border-color: #F2B134;
+      color: #0F1419;
+      font-weight: 700;
+    }
+    .ui-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 9999px;
+      background: #2A333D;
+      outline: none;
+      accent-color: #F2B134;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #F2B134;
+      cursor: pointer;
+      border: 2px solid #0F1419;
+    }
+    input[type="range"]:disabled::-webkit-slider-thumb {
+      background: #5C6773;
+      cursor: not-allowed;
+    }
+    input[type="range"].disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Leaflet map base */
+    .leaflet-container {
+      background: #1B1E22 !important;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Prevent 1px vertical/horizontal seams between Leaflet tiles */
+    .leaflet-container img.leaflet-tile {
+      max-width: none !important;
+      max-height: none !important;
+      width: 256.5px !important;
+      height: 256.5px !important;
+      mix-blend-mode: normal;
+      outline: 1px solid transparent;
+    }
+
+    /* Contrast filter on the layer container rather than individual tiles */
+    .leaflet-layer.dark-radar-tiles {
+      filter: brightness(0.92) contrast(1.18) saturate(1.15) hue-rotate(5deg);
+    }
+
+    /* Match Leaflet +/- zoom buttons to the Layers button */
+    .leaflet-control-zoom {
+      border: 1px solid #2A333D !important;
+      border-radius: 4px !important;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+    }
+    .leaflet-control-zoom a {
+      background-color: #171D24 !important;
+      color: #E6EAF0 !important;
+      border-bottom: 1px solid #2A333D !important;
+      width: 30px !important;
+      height: 30px !important;
+      line-height: 28px !important;
+      font-size: 15px !important;
+      transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+    }
+    .leaflet-control-zoom a:last-child {
+      border-bottom: none !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #1E2630 !important;
+      color: #F2B134 !important;
+    }
+
+    /* Map tooltips & popups */
+    .ac-marker-icon { background: transparent; border: none; }
+    .fir-tooltip {
+      background: #171D24 !important;
+      border: 1px solid #F2B134 !important;
+      color: #F2B134 !important;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 3px;
+      padding: 1px 5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+    .fir-tooltip::before { border-top-color: #F2B134 !important; }
+    .leg-dir-marker { background: transparent; border: none; }
+    .leg-dir-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 5px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      border: 1px solid #F2B134;
+      background: #171D24;
+      color: #F2B134;
+    }
+    .leg-dir-badge.is-active {
+      background: #F2B134;
+      color: #0F1419;
+    }
+    .leg-dir-badge.is-done {
+      border-color: #10B981;
+      color: #10B981;
+    }
+    .leg-dir-marker { background: transparent; border: none; }
+    .leg-dir-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 5px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      border: 1px solid #F2B134;
+      background: #171D24;
+      color: #F2B134;
+    }
+    .leg-dir-badge.is-active {
+      background: #F2B134;
+      color: #0F1419;
+    }
+    .leg-dir-badge.is-done {
+      border-color: #10B981;
+      color: #10B981;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #171D24 !important;
+      color: #E6EAF0 !important;
+      border: 1px solid #2A333D;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+    }
+    .leaflet-popup-tip { background: #171D24 !important; }
+
+    /* Slide-up briefing drawer */
+    #flight-drawer {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+    #flight-drawer.is-open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
 </head>
 <body class="h-screen flex flex-col font-sans select-none">
 
   <!-- TOP HEADER BAR -->
-  <header class="h-12 bg-panel border-b border-border px-4 flex items-center justify-between shrink-0">
-    <div>
-      <h1 class="text-sm font-bold tracking-wider text-white leading-none">DIRECTTO</h1>
-      <p class="text-[9px] font-mono tracking-widest text-gray-400 mt-1">BASED ON REAL-WORLD FLIGHTS DATABASE</p>
-    </div>
-    <div class="flex items-center gap-2">
-      <div id="net-status-pill" class="bg-inset border border-border rounded px-2.5 py-1 flex items-center gap-2 font-mono text-[10px]">
-        <span class="w-2 h-2 rounded-full bg-gray-500"></span>
-        <span id="net-status-text" class="text-gray-200">NETWORK: SYNCING...</span>
+  <header class="h-12 bg-panel border-b border-border px-4 flex items-center justify-between shrink-0 z-30">
+    <div class="leading-tight">
+      <div class="flex items-center gap-2">
+        <h1 class="text-sm font-bold tracking-wider text-text">DIRECTTO</h1>
+        <span id="app-version" class="font-mono text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-shell border border-border text-muted">v0.2.3</span>
       </div>
-      <div class="bg-inset border border-border rounded px-3 py-1 flex items-center gap-2 font-mono text-xs">
-        <i data-lucide="clock" class="w-3.5 h-3.5 text-neon"></i>
-        <span id="utc-clock" class="text-gray-100">00:00:00 UTC</span>
+      <p class="text-[9px] font-mono tracking-widest text-muted uppercase">Based on real-world flights database</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <div id="net-status-pill" class="h-8 bg-shell border border-border rounded-[4px] px-3 flex items-center gap-2 font-mono text-[11px]">
+        <span id="net-status-dot" class="w-1.5 h-1.5 rounded-full bg-muted"></span>
+        <span id="net-status-text" class="text-text">NETWORK: OFF</span>
+      </div>
+      <div class="h-8 bg-shell border border-border rounded-[4px] px-3 flex items-center gap-2 font-mono text-[11px]">
+        <i data-lucide="clock" class="w-3.5 h-3.5 text-muted"></i>
+        <span id="utc-clock" class="text-text">--:--:-- UTC</span>
       </div>
       <button id="btn-open-settings" type="button" title="Settings &amp; Attribution"
-              class="bg-inset border border-border hover:border-amber rounded p-1.5 text-gray-300 hover:text-amber transition">
+        class="ui-btn w-8 h-8 border-border bg-shell text-muted hover:text-amber hover:border-amber">
         <i data-lucide="settings" class="w-3.5 h-3.5"></i>
       </button>
     </div>
@@ -106,1638 +278,485 @@
   <div class="flex-1 flex overflow-hidden">
 
     <!-- LEFT SIDEBAR CONTROL DECK -->
-    <aside class="w-[345px] bg-panel border-r border-border p-3 overflow-y-auto space-y-2.5 shrink-0">
+    <aside class="w-[330px] bg-panel border-r border-border flex flex-col shrink-0 overflow-hidden">
+      <div class="flex-1 overflow-y-auto divide-y divide-border">
 
-      <!-- 1. AIRCRAFT -->
-      <div class="bg-card border border-border rounded-lg p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold tracking-wider text-gray-300 uppercase">AIRCRAFT FLEET / ADDON</span>
-          <button id="btn-reset-aircraft" type="button" class="text-[10px] font-mono font-bold text-amber hover:underline">RESET</button>
-        </div>
-
-        <div id="ac-pills-grid" class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
-          <button data-ac="A320" type="button" class="ac-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">A320</button>
-          <button data-ac="A321" type="button" class="ac-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">A321</button>
-          <button data-ac="B738" type="button" class="ac-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">B738</button>
-          <button data-ac="B77W" type="button" class="ac-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">B77W</button>
-        </div>
-
-        <div class="grid grid-cols-3 gap-1.5 text-[11px] font-medium">
-          <button data-cat="Narrow-body" type="button" class="cat-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">Narrow-body</button>
-          <button data-cat="Wide-body" type="button" class="cat-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">Wide-body</button>
-          <button data-cat="Jumbo" type="button" class="cat-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">Jumbo</button>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-medium">
-          <button data-cat="Regional Jets" type="button" class="cat-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">Regional Jets</button>
-          <button data-cat="Freighter" type="button" class="cat-pill bg-inset text-gray-200 rounded py-1.5 border border-border hover:border-amber transition">Freighter</button>
-        </div>
-
-        <button id="btn-other-fleet" type="button" class="w-full bg-inset border border-amber text-gray-100 rounded-md px-2.5 py-2 text-xs font-semibold flex items-center justify-between gap-2 hover:bg-inset/80 transition">
-          <span class="flex items-center gap-2 shrink-0">
-            <i data-lucide="plane-takeoff" class="w-3.5 h-3.5 text-amber"></i>
+        <!-- 1. AIRCRAFT FLEET / ADDON -->
+        <div class="px-4 py-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold tracking-wider uppercase text-muted">Aircraft Fleet / Addon</span>
+            <button id="btn-reset-aircraft" type="button" class="text-[10px] font-mono uppercase text-amber hover:underline cursor-pointer">Reset</button>
+          </div>
+          <div id="ac-pill-grid" class="grid grid-cols-4 gap-1.5 font-mono">
+            <button type="button" data-ac="A320" class="ac-pill ui-btn">A320</button>
+            <button type="button" data-ac="A321" class="ac-pill ui-btn">A321</button>
+            <button type="button" data-ac="B738" class="ac-pill ui-btn">B738</button>
+            <button type="button" data-ac="B77W" class="ac-pill ui-btn">B77W</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-cat="Narrow-body" class="cat-pill ui-btn">Narrow-body</button>
+            <button type="button" data-cat="Wide-body" class="cat-pill ui-btn">Wide-body</button>
+            <button type="button" data-cat="Jumbo" class="cat-pill ui-btn">Jumbo</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-cat="Regional Jets" class="cat-pill ui-btn">Regional Jets</button>
+            <button type="button" data-cat="Freighter" class="cat-pill ui-btn">Freighter</button>
+          </div>
+          <button id="btn-open-fleet" type="button" class="ui-btn w-full justify-between px-3 text-text">
             <span>Other Aircraft Fleet</span>
-          </span>
-          <span id="other-fleet-badge" class="hidden bg-panel border border-border text-amber font-mono text-[10px] px-2 py-0.5 rounded truncate max-w-[115px]"></span>
-          <i id="other-fleet-chevron" data-lucide="chevron-down" class="w-4 h-4 text-amber shrink-0 transition-transform"></i>
-        </button>
-
-        <!-- EXPANDABLE FLEET DRAWER -->
-        <div id="fleet-drawer" class="hidden bg-inset border border-border rounded-lg overflow-hidden shadow-2xl">
-          <div class="p-2.5 space-y-2 border-b border-border bg-panel/60">
-            <div class="relative">
-              <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-              <input id="fleet-search" type="text" placeholder="Search airframe or ICAO (e.g. B789, A359)..."
-                     class="w-full bg-inset border border-border rounded pl-8 pr-2.5 py-1.5 text-[11px] font-mono text-white placeholder-gray-500 focus:outline-none focus:border-amber" />
-            </div>
-            <div id="fleet-filter-tabs" class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[10px] font-mono font-bold">
-              <button type="button" data-mfg="ALL" class="fleet-tab bg-amber text-shell px-2 py-1 rounded shrink-0">ALL</button>
-              <button type="button" data-mfg="AIRBUS" class="fleet-tab bg-inset border border-border text-gray-300 hover:border-amber px-2 py-1 rounded shrink-0">AIRBUS</button>
-              <button type="button" data-mfg="BOEING" class="fleet-tab bg-inset border border-border text-gray-300 hover:border-amber px-2 py-1 rounded shrink-0">BOEING</button>
-              <button type="button" data-mfg="REGIONAL" class="fleet-tab bg-inset border border-border text-gray-300 hover:border-amber px-2 py-1 rounded shrink-0">REGIONAL</button>
-              <button type="button" data-mfg="TURBOPROP" class="fleet-tab bg-inset border border-border text-gray-300 hover:border-amber px-2 py-1 rounded shrink-0">TURBOPROP</button>
-              <button type="button" data-mfg="FREIGHTER" class="fleet-tab bg-inset border border-border text-gray-300 hover:border-amber px-2 py-1 rounded shrink-0">FREIGHTER</button>
-            </div>
-          </div>
-          <div id="fleet-list-container" class="max-h-60 overflow-y-auto p-2.5 space-y-3"></div>
-          <div class="bg-panel border-t border-border px-2.5 py-2 flex items-center justify-between">
-            <span id="fleet-selected-count" class="text-[11px] font-mono text-gray-200">0 airframes selected</span>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btn-fleet-clear" class="text-[10px] font-mono font-bold text-gray-400 hover:text-white transition">CLEAR</button>
-              <button type="button" id="btn-fleet-apply" class="bg-amber hover:brightness-110 text-shell font-mono font-bold text-[10px] px-2.5 py-1.5 rounded transition">APPLY FLEET</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. TARGET FLIGHT DURATION -->
-      <div id="duration-card" class="bg-card border border-border rounded-lg p-3 space-y-2 opacity-45 transition-opacity">
-        <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2.5 cursor-pointer">
-            <input type="checkbox" id="toggle-duration" class="sr-only" />
-            <div id="pill-duration" class="w-8 h-4 bg-inset border border-border rounded-full relative transition-colors">
-              <div id="dot-duration" class="w-3 h-3 bg-gray-400 rounded-full absolute top-0.5 left-0.5 transition-all"></div>
-            </div>
-            <span class="text-xs font-semibold text-gray-200">Target Flight Duration:</span>
-          </label>
-          <span id="duration-val" class="bg-inset border border-border text-amber font-mono text-[11px] px-2 py-0.5 rounded">04h 30m</span>
-        </div>
-        <input id="slider-duration" type="range" min="30" max="1080" step="15" value="270" disabled class="w-full cursor-pointer" />
-        <div class="flex justify-between text-[9px] font-mono text-gray-400">
-          <span>30m</span><span>3h</span><span>8h</span><span>12h</span><span>18h</span>
-        </div>
-      </div>
-
-      <!-- 3. FLIGHT DISTANCE -->
-      <div id="distance-card" class="bg-card border border-border rounded-lg p-3 space-y-2 opacity-45 transition-opacity">
-        <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2.5 cursor-pointer">
-            <input type="checkbox" id="toggle-distance" class="sr-only" />
-            <div id="pill-distance" class="w-8 h-4 bg-inset border border-border rounded-full relative transition-colors">
-              <div id="dot-distance" class="w-3 h-3 bg-gray-400 rounded-full absolute top-0.5 left-0.5 transition-all"></div>
-            </div>
-            <span class="text-xs font-semibold text-gray-200">Flight Distance:</span>
-          </label>
-          <span id="distance-val" class="bg-inset border border-border text-amber font-mono text-[11px] px-2 py-0.5 rounded">1,500 NM</span>
-        </div>
-        <input id="slider-distance" type="range" min="100" max="10000" step="50" value="1500" disabled class="w-full cursor-pointer" />
-        <div class="flex justify-between text-[9px] font-mono text-gray-400">
-          <span>100 nm</span><span>1,500 nm</span><span>3,500 nm</span><span>6,500 nm</span><span>10,000 nm</span>
-        </div>
-      </div>
-
-      <!-- 4. ROTATION MODE -->
-      <div class="bg-card border border-border rounded-lg p-3 space-y-2">
-        <span class="text-[10px] font-bold tracking-wider text-gray-300 uppercase block">ROTATION MODE</span>
-        <div class="grid grid-cols-3 bg-inset p-1 rounded border border-border text-[11px] font-semibold">
-          <button data-rot="single" type="button" class="rot-pill bg-amber text-shell rounded py-1 transition">Single Leg</button>
-          <button data-rot="turnaround" type="button" class="rot-pill text-gray-300 rounded py-1 hover:text-white transition">Out-and-Back</button>
-          <button data-rot="multileg" type="button" class="rot-pill text-gray-300 rounded py-1 hover:text-white transition">Multi-Leg</button>
-        </div>
-      </div>
-
-      <!-- 4B. AIRLINE FILTER (Opens Searchable Modal) -->
-      <div class="bg-card border border-border rounded-lg p-3 space-y-2">
-        <span class="text-[10px] font-bold tracking-wider text-gray-300 uppercase block">AIRLINE FILTER</span>
-        <button id="btn-pick-airline" type="button" class="w-full bg-inset border border-border hover:border-amber rounded px-2.5 py-2 text-left flex items-center justify-between transition">
-          <div class="min-w-0 pr-2">
-            <span class="text-[9px] font-mono text-gray-400 block leading-none mb-0.5">CARRIER</span>
-            <span id="airline-label" class="text-xs font-semibold text-white truncate block">Any Airline</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="btn-clear-airline" class="hidden p-0.5 rounded text-gray-400 hover:text-amber hover:bg-card transition" title="Clear All Airlines">
-              <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </span>
-            <i data-lucide="search" class="w-3.5 h-3.5 text-amber"></i>
-          </div>
-        </button>
-
-        <!-- Selected airlines column (each with its own delete button) -->
-        <div id="selected-airlines-list" class="hidden flex flex-col gap-1 pt-0.5"></div>
-
-        <input type="hidden" id="airline-select" value="" />
-      </div>
-
-      <!-- 5. FLIGHT TYPE -->
-      <div class="bg-card border border-border rounded-lg p-3 space-y-2">
-        <span class="text-[10px] font-bold tracking-wider text-gray-300 uppercase block">FLIGHT TYPE</span>
-        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
-          <button data-ftype="Domestic" type="button" class="ftype-pill bg-inset border border-border text-gray-200 rounded py-1.5 hover:border-amber transition">Domestic</button>
-          <button data-ftype="International" type="button" class="ftype-pill bg-inset border border-border text-gray-200 rounded py-1.5 hover:border-amber transition">International</button>
-          <button data-ftype="Regional" type="button" class="ftype-pill bg-inset border border-border text-gray-200 rounded py-1.5 hover:border-amber transition">Regional</button>
-          <button data-ftype="Transcontinental" type="button" class="ftype-pill bg-inset border border-border text-gray-200 rounded py-1.5 hover:border-amber transition">Transcontinental</button>
-        </div>
-      </div>
-
-      <!-- 6. ROUTE & REGION FILTER (Opens Searchable Modal) -->
-      <div class="bg-card border border-border rounded-lg p-3 space-y-2">
-        <span class="text-[10px] font-bold tracking-wider text-gray-300 uppercase block">ROUTE & REGION FILTER</span>
-
-        <button id="btn-pick-origin" type="button" class="w-full bg-inset border border-border hover:border-amber rounded px-2.5 py-2 text-left flex items-center justify-between transition">
-          <div class="min-w-0 pr-2">
-            <span class="text-[9px] font-mono text-gray-400 block leading-none mb-0.5">DEPARTURE</span>
-            <span id="origin-label" class="text-xs font-semibold text-white truncate block">Any Departure</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="btn-clear-origin" class="hidden p-0.5 rounded text-gray-400 hover:text-amber hover:bg-card transition" title="Clear Departure">
-              <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </span>
-            <i data-lucide="search" class="w-3.5 h-3.5 text-amber"></i>
-          </div>
-        </button>
-        <input type="hidden" id="origin-select" value="" />
-        <input type="hidden" id="origin-region" value="" />
-
-        <div class="flex items-center justify-center py-0.5">
-          <button id="btn-swap-route" type="button" class="w-6 h-6 rounded-full bg-inset border border-border flex items-center justify-center text-gray-300 hover:border-amber hover:text-amber transition" title="Swap Airports">
-            <i data-lucide="arrow-up-down" class="w-3 h-3"></i>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted"></i>
           </button>
         </div>
 
-        <button id="btn-pick-dest" type="button" class="w-full bg-inset border border-border hover:border-amber rounded px-2.5 py-2 text-left flex items-center justify-between transition">
-          <div class="min-w-0 pr-2">
-            <span class="text-[9px] font-mono text-gray-400 block leading-none mb-0.5">DESTINATION</span>
-            <span id="dest-label" class="text-xs font-semibold text-white truncate block">Any Destination</span>
+        <!-- 2. DURATION OR DISTANCE (MUTUALLY EXCLUSIVE) -->
+        <div class="px-4 py-3 space-y-3">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <label class="flex items-center gap-2.5 cursor-pointer text-text">
+                <input id="toggle-duration" type="checkbox" class="sr-only peer" />
+                <div class="relative w-8 h-[18px] rounded-full bg-shell border border-border peer-checked:bg-amber peer-checked:border-amber transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-3 after:h-3 after:rounded-full after:bg-muted peer-checked:after:translate-x-[14px] peer-checked:after:bg-shell after:transition-transform"></div>
+                <span>Target Flight Duration</span>
+              </label>
+              <span id="duration-readout" class="font-mono text-muted transition-colors">04h 30m</span>
+            </div>
+            <input id="slider-duration" type="range" min="30" max="1080" step="15" value="270" class="w-full disabled" disabled />
+            <div class="relative h-3 text-[9px] font-mono text-muted">
+              <span class="absolute left-0">30m</span>
+              <span class="absolute -translate-x-1/2" style="left: 14.3%">3h</span>
+              <span class="absolute -translate-x-1/2" style="left: 42.9%">8h</span>
+              <span class="absolute -translate-x-1/2" style="left: 65.7%">12h</span>
+              <span class="absolute right-0">18h</span>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="btn-clear-dest" class="hidden p-0.5 rounded text-gray-400 hover:text-amber hover:bg-card transition" title="Clear Destination">
+
+          <div class="flex items-center gap-2 text-[9px] font-mono text-muted uppercase">
+            <div class="flex-1 border-t border-border"></div>
+            <span>or</span>
+            <div class="flex-1 border-t border-border"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <label class="flex items-center gap-2.5 cursor-pointer text-text">
+                <input id="toggle-distance" type="checkbox" class="sr-only peer" />
+                <div class="relative w-8 h-[18px] rounded-full bg-shell border border-border peer-checked:bg-amber peer-checked:border-amber transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-3 after:h-3 after:rounded-full after:bg-muted peer-checked:after:translate-x-[14px] peer-checked:after:bg-shell after:transition-transform"></div>
+                <span>Flight Distance</span>
+              </label>
+              <span id="distance-readout" class="font-mono text-muted transition-colors">1,500 NM</span>
+            </div>
+            <input id="slider-distance" type="range" min="100" max="10000" step="50" value="1500" class="w-full disabled" disabled />
+            <div id="distance-scale" class="relative h-3 text-[9px] font-mono text-muted">
+              <span class="absolute left-0" data-nm="100">100</span>
+              <span class="absolute -translate-x-1/2" style="left: 14.1%" data-nm="1500">1,500</span>
+              <span class="absolute -translate-x-1/2" style="left: 34.3%" data-nm="3500">3,500</span>
+              <span class="absolute -translate-x-1/2" style="left: 64.6%" data-nm="6500">6,500</span>
+              <span class="absolute right-0" data-nm="10000">10,000 nm</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ROTATION MODE -->
+        <div class="px-4 py-3 space-y-2">
+          <span class="block text-[10px] font-semibold tracking-wider uppercase text-muted">Rotation Mode</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-rot="single" class="rot-pill ui-btn flex-1 whitespace-nowrap px-2">Single Leg</button>
+            <button type="button" data-rot="return" class="rot-pill ui-btn flex-1 whitespace-nowrap px-2">Out-and-Back</button>
+            <button type="button" data-rot="multi" class="rot-pill ui-btn flex-1 whitespace-nowrap px-2">Multi-Leg</button>
+          </div>
+          <!-- Shown only when Multi-Leg is selected -->
+          <div id="multi-leg-count-row" class="hidden flex items-center justify-between pt-1">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-muted">Number of Legs</span>
+            <div class="grid grid-cols-4 gap-1 w-32">
+              <button type="button" data-legs="2" class="leg-count-pill ui-btn h-7">2</button>
+              <button type="button" data-legs="3" class="leg-count-pill ui-btn h-7 is-active">3</button>
+              <button type="button" data-legs="4" class="leg-count-pill ui-btn h-7">4</button>
+              <button type="button" data-legs="5" class="leg-count-pill ui-btn h-7">5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. AIRLINE FILTER -->
+        <div class="px-4 py-3 space-y-2">
+          <span class="block text-[10px] font-semibold tracking-wider uppercase text-muted">Airline Filter</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-open-airline" type="button" class="ui-btn flex-1 justify-between px-2.5 truncate">
+              <span id="airline-label" class="truncate">Any Airline</span>
+              <i data-lucide="search" class="w-3.5 h-3.5 text-muted shrink-0 ml-1"></i>
+            </button>
+            <button id="btn-clear-airline" type="button" class="hidden ui-btn w-8 shrink-0 text-muted hover:text-amber" title="Clear all airlines">
               <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </span>
-            <i data-lucide="search" class="w-3.5 h-3.5 text-amber"></i>
+            </button>
           </div>
-        </button>
-        <input type="hidden" id="dest-select" value="" />
-        <input type="hidden" id="dest-region" value="" />
+          <!-- Selected airlines listed under the search bar -->
+          <div id="selected-airlines-list" class="hidden flex flex-col gap-1.5"></div>
+          <input type="hidden" id="airline-value" value="" />
+        </div>
+
+        <!-- 5. FLIGHT TYPE -->
+        <div class="px-4 py-3 space-y-2">
+          <span class="block text-[10px] font-semibold tracking-wider uppercase text-muted">Flight Type</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-ftype="Domestic" class="ftype-pill ui-btn">Domestic</button>
+            <button type="button" data-ftype="International" class="ftype-pill ui-btn">International</button>
+            <button type="button" data-ftype="Regional" class="ftype-pill ui-btn">Regional</button>
+            <button type="button" data-ftype="Transcontinental" class="ftype-pill ui-btn">Transcontinental</button>
+          </div>
+        </div>
+
+        <!-- 6. ROUTE & REGION FILTER -->
+        <div class="px-4 py-3 space-y-2">
+          <span class="block text-[10px] font-semibold tracking-wider uppercase text-muted">Route &amp; Region Filter</span>
+
+          <div class="flex items-center gap-1.5">
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <button id="btn-open-origin" type="button" class="ui-btn flex-1 min-w-0 justify-between px-2.5 truncate">
+                  <span id="origin-label" class="truncate">Any Departure</span>
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-muted shrink-0 ml-1"></i>
+                </button>
+                <button id="btn-clear-origin" type="button" class="hidden ui-btn w-8 shrink-0 text-muted hover:text-amber" title="Clear departure">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <input type="hidden" id="origin-value" value="" />
+              <input type="hidden" id="origin-region" value="" />
+
+              <div class="flex items-center gap-1.5">
+                <button id="btn-open-dest" type="button" class="ui-btn flex-1 min-w-0 justify-between px-2.5 truncate">
+                  <span id="dest-label" class="truncate">Any Destination</span>
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-muted shrink-0 ml-1"></i>
+                </button>
+                <button id="btn-clear-dest" type="button" class="hidden ui-btn w-8 shrink-0 text-muted hover:text-amber" title="Clear destination">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <input type="hidden" id="dest-value" value="" />
+              <input type="hidden" id="dest-region" value="" />
+            </div>
+
+            <button id="btn-swap-route" type="button" class="ui-btn w-8 h-[70px] shrink-0" title="Swap Departure &amp; Destination">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
       </div>
 
-      <!-- 7. PRIMARY CTA BUTTONS -->
-      <button id="btn-clear-all" type="button" class="w-full bg-card border border-border hover:border-amber text-gray-200 font-semibold text-xs py-2 rounded-lg flex items-center justify-center gap-2 transition">
-        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> <span>Clear All Filters (Any Flight)</span>
-      </button>
-      <button id="btn-generate" type="button" class="w-full bg-amber hover:brightness-110 text-shell font-bold text-xs py-3 rounded-lg flex items-center justify-center gap-2 shadow-lg transition">
-        <i data-lucide="plane" class="w-4 h-4 fill-shell"></i> <span>GENERATE REAL FLIGHT</span>
-      </button>
+      <!-- PINNED ACTION FOOTER -->
+      <div class="px-4 py-3 border-t border-border bg-panel space-y-2 shrink-0">
+        <div id="dead-end-box" class="hidden bg-shell border border-border rounded-[4px] p-2.5 space-y-2 text-[11px]">
+          <p id="dead-end-msg" class="text-text leading-snug">No flight matches these filters.</p>
+          <div id="dead-end-actions" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <button id="btn-generate" type="button"
+          class="w-full h-10 rounded-[4px] bg-amber text-shell font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:brightness-105 transition cursor-pointer disabled:opacity-60">
+          <i data-lucide="plane" class="w-3.5 h-3.5"></i>
+          <span id="btn-generate-label">Generate Flight</span>
+        </button>
+
+        <button id="btn-clear-all" type="button" class="w-full text-center text-[11px] text-muted hover:text-text transition cursor-pointer">
+          Clear all filters
+        </button>
+      </div>
     </aside>
 
-    <!-- RIGHT WORKSPACE -->
-    <main class="flex-1 flex flex-col overflow-y-auto">
+    <!-- FULL-BLEED MAP WORKSPACE -->
+    <main class="relative flex-1 h-full overflow-hidden bg-shell">
+      <div id="map" class="w-full h-full z-0"></div>
 
-      <!-- TOP MAP CANVAS -->
-      <div class="relative flex-1 min-h-[520px] bg-mapbg overflow-hidden">
-        <div id="map" class="w-full h-full z-0"></div>
+      <!-- COMPACT LAYERS BUTTON & POPOVER (TOP-RIGHT) -->
+      <div class="absolute top-3 right-3 z-[500] flex flex-col items-end gap-1.5">
+        <button id="btn-toggle-layers" type="button"
+          class="ui-btn bg-panel border-border px-3 gap-2 text-text shadow-lg">
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-amber"></i>
+          <span>Layers</span>
+        </button>
 
-        <!-- TEMPERATURE COLOR SCALE LEGEND -->
-        <div id="temp-legend" class="hidden absolute bottom-3 left-3 z-[500] rounded-full px-3 py-1 flex items-center gap-3 text-[10px] font-mono font-bold text-white shadow-2xl border border-black/30 pointer-events-none"
-             style="background: linear-gradient(to right, #7E57C2 0%, #5E35B1 12%, #283593 25%, #1565C0 38%, #00ACC1 50%, #66BB6A 62%, #D4E157 70%, #FFA726 80%, #E53935 90%, #4A0033 100%); text-shadow: 0 1px 2px rgba(0,0,0,0.9);">
-          <span class="opacity-90">°C</span>
-          <span>-30</span><span>-20</span><span>-10</span><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span>
-        </div>
-
-        <!-- FLOATING RADAR OVERLAY CARD -->
-        <div class="absolute top-3 right-3 z-[500] w-64 bg-panel/95 backdrop-blur border border-border rounded-lg p-3 space-y-2.5 shadow-2xl">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 text-xs font-bold text-neon tracking-wider">
-              <i data-lucide="radar" class="w-4 h-4"></i> <span>RADAR OVERLAY</span>
+        <div id="layers-popover" class="hidden w-60 bg-panel border border-border rounded-[4px] p-3 space-y-3 shadow-2xl">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[9px] font-mono uppercase tracking-wider text-muted">Network Feed</span>
+              <span id="overlay-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded-[3px] border border-border text-muted">OFF</span>
             </div>
-            <span id="overlay-badge" class="text-[9px] font-mono bg-inset text-gray-400 border border-border px-1.5 py-0.5 rounded font-bold">OFF</span>
-          </div>
-
-          <div>
-            <span class="text-[9px] font-mono text-gray-400 uppercase block">NETWORK FEED</span>
-            <div class="grid grid-cols-3 bg-inset p-0.5 rounded border border-border text-[10px] font-bold mt-1">
-              <button data-feed="vatsim" type="button" class="feed-pill text-gray-300 rounded py-1">VATSIM</button>
-              <button data-feed="ivao" type="button" class="feed-pill text-gray-300 rounded py-1 hover:text-white">IVAO</button>
-              <button data-feed="off" type="button" class="feed-pill bg-amber text-shell rounded py-1">OFF</button>
+            <div class="grid grid-cols-3 gap-1 font-mono">
+              <button type="button" data-feed="vatsim" class="feed-pill ui-btn h-7 text-[10px]">VATSIM</button>
+              <button type="button" data-feed="ivao" class="feed-pill ui-btn h-7 text-[10px]">IVAO</button>
+              <button type="button" data-feed="off" class="feed-pill ui-btn h-7 text-[10px] is-active">OFF</button>
             </div>
           </div>
 
-          <div>
-            <span class="text-[9px] font-mono text-gray-400 uppercase block">MAP STYLE</span>
-            <div class="grid grid-cols-3 bg-inset p-0.5 rounded border border-border text-[10px] font-bold mt-1">
-              <button data-mapstyle="dark" type="button" class="style-pill bg-amber text-shell rounded py-1">Dark Radar</button>
-              <button data-mapstyle="sat" type="button" class="style-pill text-neon rounded py-1 hover:text-white">Satellite</button>
-              <button data-mapstyle="sec" type="button" class="style-pill text-neon rounded py-1 hover:text-white">Sectional</button>
+          <div class="space-y-1.5">
+            <span class="text-[9px] font-mono uppercase tracking-wider text-muted block">Map Style</span>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-mapstyle="dark" class="style-pill ui-btn h-7 text-[10px] is-active">Dark</button>
+              <button type="button" data-mapstyle="sat" class="style-pill ui-btn h-7 text-[10px]">Satellite</button>
+              <button type="button" data-mapstyle="sec" class="style-pill ui-btn h-7 text-[10px]">Sectional</button>
             </div>
           </div>
 
-          <div class="space-y-1.5 pt-1.5 border-t border-border text-xs">
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="flex items-center gap-2 text-gray-100"><i data-lucide="shield" class="w-3.5 h-3.5 text-amber"></i> Controlled FIR Sectors</span>
-              <input type="checkbox" id="toggle-fir"  class="accent-amber rounded" />
+          <div class="space-y-1.5 pt-2 border-t border-border text-[11px]">
+            <label class="flex items-center justify-between cursor-pointer text-text">
+              <span>Controlled FIR Sectors</span>
+              <input id="toggle-fir" type="checkbox" class="accent-amber" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="flex items-center gap-2 text-gray-100"><i data-lucide="plane" class="w-3.5 h-3.5 text-amber"></i> Live Airborne Traffic</span>
-              <input type="checkbox" id="toggle-traffic"  class="accent-amber rounded" />
+            <label class="flex items-center justify-between cursor-pointer text-text">
+              <span>Live Airborne Traffic</span>
+              <input id="toggle-traffic" type="checkbox" checked class="accent-amber" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="flex items-center gap-2 text-gray-100"><i data-lucide="sun-moon" class="w-3.5 h-3.5 text-amber"></i> Solar line</span>
-              <input type="checkbox" id="toggle-solar"  class="accent-amber rounded" />
+            <label class="flex items-center justify-between cursor-pointer text-text">
+              <span>Solar Line</span>
+              <input id="toggle-solar" type="checkbox" checked class="accent-amber" />
             </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="flex items-center gap-2 text-gray-100"><i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-amber"></i> Weather Radar</span>
-              <input type="checkbox" id="toggle-weather-radar" class="accent-amber rounded" />
-            </label>
-            <label class="flex items-center justify-between cursor-pointer">
-              <span class="flex items-center gap-2 text-gray-100"><i data-lucide="thermometer" class="w-3.5 h-3.5 text-amber"></i> Temperature Map</span>
-              <input type="checkbox" id="toggle-temp-map" class="accent-amber rounded" />
+            <label class="flex items-center justify-between cursor-pointer text-text">
+              <span>Weather Radar</span>
+              <input id="toggle-weather-radar" type="checkbox" class="accent-amber" />
             </label>
           </div>
         </div>
       </div>
 
-      <!-- BOTTOM BRIEFING DECK -->
-      <section class="bg-panel border-t border-border p-3 flex flex-col gap-2.5 shrink-0 font-mono">
+      <!-- Reopen Flight Details Button (shown when a flight exists & drawer is hidden) -->
+      <button id="btn-show-drawer" type="button"
+        class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-[440] h-8 px-3.5 rounded-[4px] bg-panel border border-amber text-amber text-xs font-mono font-bold flex items-center gap-1.5 shadow-lg hover:bg-amber hover:text-shell transition cursor-pointer">
+        <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+        <span id="btn-show-drawer-label">Show Flight</span>
+      </button>
 
-        <!-- DUTY ROTATION BAR -->
-        <div class="bg-inset border border-border rounded px-3 py-1.5 flex items-center justify-between gap-2 text-xs flex-wrap">
+      <!-- SLIDE-UP BRIEFING DRAWER -->
+      <section id="flight-drawer"
+        class="absolute bottom-3 left-3 right-3 z-[450] bg-panel border border-border rounded-[4px] p-3.5 shadow-2xl font-mono space-y-2.5">
+
+        <!-- Drawer Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-amber text-[10px] flex items-center gap-1 shrink-0"><i data-lucide="git-fork" class="w-3 h-3"></i> DUTY ROTATION:</span>
             <div id="leg-tabs" class="flex items-center gap-1.5 flex-wrap">
-              <span id="leg-pill" class="bg-card border border-border text-gray-400 font-bold px-2.5 py-0.5 rounded text-[11px]">No flight generated yet</span>
+              <span id="leg-pill" class="bg-amber text-shell font-bold px-2 py-0.5 rounded-[4px] text-[11px]">—</span>
             </div>
+            <span id="rotation-stat" class="hidden text-[11px] text-muted border-l border-border pl-2">
+              Rotation: <strong id="duty-period" class="text-amber">—</strong>
+            </span>
+            <span id="callsign-badge" class="border border-border bg-shell text-text font-bold px-2 py-0.5 rounded-[4px] inline-flex items-center gap-1.5">
+              <span>—</span>
+              <button id="btn-copy-cs" type="button" class="text-muted hover:text-amber transition cursor-pointer" title="Copy Callsign">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+              </button>
+            </span>
+            <span id="airframe-badge" class="text-amber font-semibold">—</span>
+            <span id="telephony-text" class="text-muted text-[11px]"></span>
           </div>
-          <span class="text-[11px] text-amber shrink-0">Est Duty Period: <strong id="duty-period">—</strong></span>
+
+          <div class="flex items-center gap-3 text-[11px] text-muted">
+            <span>Dist: <strong id="leg-dist" class="text-text">—</strong></span>
+            <span>Block: <strong id="block-time" class="text-text">—</strong></span>
+            <span>Air: <strong id="air-time" class="text-text">—</strong></span>
+            <button id="btn-close-drawer" type="button" class="text-muted hover:text-text cursor-pointer" title="Hide briefing">
+              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
 
-        <!-- FLIGHT TELEMETRY & SIMBRIEF CTA -->
-        <div class="bg-card border border-border rounded-lg p-3 flex flex-col justify-between gap-2.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <span id="callsign-badge" class="border border-border text-gray-400 font-bold px-3 py-1 rounded text-sm flex items-center gap-1.5">
-                <i data-lucide="plane-takeoff" class="w-3.5 h-3.5"></i> —
-              </span>
-              <button id="btn-copy-cs" type="button" class="bg-inset border border-border p-1.5 rounded text-gray-400 hover:border-amber hover:text-amber transition" title="Copy Callsign">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-            <span id="airframe-badge" class="bg-inset border border-border text-gray-400 text-[11px] px-2.5 py-0.5 rounded inline-block">Awaiting flight generation...</span>
-          </div>
+        <!-- Rotation Duty Timeline (shown for 2+ legs) -->
+        <div id="rotation-timeline" class="hidden flex items-center gap-1.5 flex-wrap bg-shell border border-border rounded-[4px] px-2.5 py-1.5 text-[10px] font-mono text-muted"></div>
 
-          <div class="text-xs text-amber">Telephony: <strong id="telephony-text" class="text-gray-400">—</strong></div>
-
-          <div class="grid grid-cols-3 text-[11px]">
-            <div><span class="text-neon block">Leg Distance</span><strong id="leg-dist" class="text-gray-300 text-xs">—</strong></div>
-            <div><span class="text-neon block">Est Block Time</span><strong id="block-time" class="text-gray-300 text-xs">—</strong></div>
-            <div><span class="text-neon block">Est Air Time</span><strong id="air-time" class="text-gray-300 text-xs">—</strong></div>
-          </div>
-
-          <a id="simbrief-link" href="#" target="_blank"
-             class="w-full bg-amber opacity-40 pointer-events-none hover:brightness-110 text-shell font-sans font-bold text-xs py-2 rounded flex items-center justify-center gap-1.5 transition">
-            <span>DISPATCH LEG ON SIMBRIEF</span>
+        <!-- Primary CTA + Secondary Reroll -->
+        <div class="flex items-center gap-2">
+          <a id="simbrief-link" href="#" target="_blank" rel="noopener"
+            class="flex-1 h-9 rounded-[4px] bg-amber text-shell font-sans font-bold text-xs flex items-center justify-center gap-2 hover:brightness-105 transition">
+            <span id="simbrief-label">Dispatch on SimBrief</span>
             <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
           </a>
+          <button id="btn-reroll" type="button" class="ui-btn h-9 px-3 font-sans gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span id="btn-reroll-label">Try another</span>
+          </button>
         </div>
 
-        <!-- AIRPORT WEATHER & METAR CARDS -->
-        <div class="grid grid-cols-2 gap-3 text-xs">
-          <!-- Origin Card -->
-          <div class="bg-card border border-border rounded-lg p-2.5 space-y-1.5">
+        <!-- Origin / Destination Weather Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+          <div class="bg-shell border border-border rounded-[4px] px-3 py-2 space-y-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-neon font-bold flex items-center gap-1.5 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-amber inline-block shrink-0"></span>
-                <span id="orig-header" class="truncate">DEP <span class="text-gray-400 font-normal">Awaiting departure airport...</span></span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="orig-cat" class="px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold border border-border text-muted">—</span>
+                <span id="orig-header" class="text-text font-semibold truncate">—</span>
               </div>
-              <span id="orig-fltcat" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0">—</span>
+              <div class="text-muted shrink-0">
+                RWY <strong id="orig-rwy" class="text-text">—</strong> · <span id="orig-elev">—</span>
+              </div>
             </div>
-            <div class="grid grid-cols-3 bg-inset border border-border rounded px-2.5 py-1 text-[11px]">
-              <div><span class="text-neon block">Status:</span><strong class="text-gray-300">DEP</strong></div>
-              <div><span class="text-neon block">Elevation:</span><strong id="orig-elev" class="text-gray-300">—</strong></div>
-              <div><span class="text-neon block">Active RWY:</span><strong id="orig-rwy" class="text-gray-300">—</strong></div>
-            </div>
-            <div id="orig-metar" class="bg-inset border border-border rounded px-2.5 py-1 text-[11px] text-gray-400 truncate">
-              METAR will appear after generating a flight
-            </div>
+            <div id="orig-metar" class="text-muted text-[10px] truncate">—</div>
           </div>
 
-          <!-- Destination Card -->
-          <div class="bg-card border border-border rounded-lg p-2.5 space-y-1.5">
+          <div class="bg-shell border border-border rounded-[4px] px-3 py-2 space-y-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-neon font-bold flex items-center gap-1.5 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-amber inline-block shrink-0"></span>
-                <span id="dest-header" class="truncate">ARR <span class="text-gray-400 font-normal">Awaiting arrival airport...</span></span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="dest-cat" class="px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold border border-border text-muted">—</span>
+                <span id="dest-header" class="text-text font-semibold truncate">—</span>
               </div>
-              <span id="dest-fltcat" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0">—</span>
+              <div class="text-muted shrink-0">
+                RWY <strong id="dest-rwy" class="text-text">—</strong> · <span id="dest-elev">—</span>
+              </div>
             </div>
-            <div class="grid grid-cols-3 bg-inset border border-border rounded px-2.5 py-1 text-[11px]">
-              <div><span class="text-neon block">Status:</span><strong class="text-gray-300">ARR</strong></div>
-              <div><span class="text-neon block">Elevation:</span><strong id="dest-elev" class="text-gray-300">—</strong></div>
-              <div><span class="text-neon block">Active RWY:</span><strong id="dest-rwy" class="text-gray-300">—</strong></div>
-            </div>
-            <div id="dest-metar" class="bg-inset border border-border rounded px-2.5 py-1 text-[11px] text-gray-400 truncate">
-              METAR will appear after generating a flight
-            </div>
+            <div id="dest-metar" class="text-muted text-[10px] truncate">—</div>
           </div>
         </div>
-
       </section>
     </main>
   </div>
 
-  <!-- ROUTE & REGION PICKER MODAL -->
-  <div id="route-modal" class="hidden fixed inset-0 z-[1000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-panel border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
-      <div class="px-4 py-3 border-b border-border flex items-center justify-between">
-        <span id="route-modal-title" class="text-sm font-bold text-white">Select Airport or Region</span>
-        <button id="btn-close-route-modal" type="button" class="p-1 rounded bg-inset border border-border text-gray-300 hover:border-amber hover:text-amber transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="p-3 border-b border-border space-y-2 bg-card/50">
-        <div class="relative">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-          <input id="route-search" type="text" placeholder="Search ICAO, city, airport, or region..."
-                 class="w-full bg-inset border border-border rounded pl-8 pr-2.5 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:border-amber" />
-        </div>
-        <div class="flex gap-1.5 text-[10px] font-mono font-bold">
-          <button type="button" data-rtab="airports" class="route-tab bg-amber text-shell px-2.5 py-1 rounded">AIRPORTS</button>
-          <button type="button" data-rtab="regions" class="route-tab bg-inset border border-border text-gray-200 px-2.5 py-1 rounded">REGIONS</button>
-        </div>
-      </div>
-      <div id="route-list" class="overflow-y-auto p-2.5 space-y-1 flex-1 text-xs"></div>
-    </div>
-  </div>
-
-  <!-- AIRLINE PICKER MODAL -->
-  <div id="airline-modal" class="hidden fixed inset-0 z-[1000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-panel border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
-      <div class="px-4 py-3 border-b border-border flex items-center justify-between">
-        <span class="text-sm font-bold text-white">Select Airlines</span>
-        <button id="btn-close-airline-modal" type="button" class="p-1 rounded bg-inset border border-border text-gray-300 hover:border-amber hover:text-amber transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="p-3 border-b border-border bg-card/50">
-        <div class="relative">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-          <input id="airline-search" type="text" placeholder="Search ICAO, airline name, or callsign (e.g. ELY, SPEEDBIRD)..."
-                 class="w-full bg-inset border border-border rounded pl-8 pr-2.5 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:border-amber" />
-        </div>
-      </div>
-      <div id="airline-list" class="overflow-y-auto p-2.5 space-y-1 flex-1 text-xs"></div>
-      <div class="bg-panel border-t border-border px-3 py-2.5 flex items-center justify-between">
-        <span id="airline-selected-count" class="text-[11px] font-mono text-gray-200">0 airlines selected</span>
-        <div class="flex items-center gap-2">
-          <button type="button" id="btn-airline-modal-clear" class="text-[10px] font-mono font-bold text-gray-400 hover:text-white transition">CLEAR</button>
-          <button type="button" id="btn-airline-modal-apply" class="bg-amber hover:brightness-110 text-shell font-mono font-bold text-[10px] px-3 py-1.5 rounded transition">APPLY AIRLINES</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  </div>
-
   <!-- SETTINGS & ATTRIBUTION MODAL -->
-  <div id="settings-modal" class="hidden fixed inset-0 z-[1050] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-panel border border-border rounded-xl shadow-2xl overflow-hidden">
+  <div id="settings-modal" class="hidden fixed inset-0 z-[1050] bg-black/70 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-panel border border-border rounded-[4px] shadow-2xl overflow-hidden">
       <div class="px-4 py-3 border-b border-border flex items-center justify-between">
-        <div class="flex items-center gap-2 text-white font-bold text-sm">
+        <div class="flex items-center gap-2 text-text font-bold text-sm">
           <i data-lucide="settings" class="w-4 h-4 text-amber"></i>
           <span>Settings &amp; Attribution</span>
         </div>
-        <button id="btn-close-settings" type="button" class="p-1 rounded bg-inset border border-border text-gray-300 hover:border-amber hover:text-amber transition">
+        <button id="btn-close-settings" type="button" class="ui-btn w-8">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <div class="p-4 space-y-4 text-xs">
-        <div class="space-y-2.5">
-          <span class="text-[10px] font-mono font-bold tracking-wider text-gray-400 uppercase block">Display Units</span>
+        <div class="space-y-2">
+          <span class="text-[10px] font-mono font-semibold tracking-wider text-muted uppercase block">Display Units</span>
 
-          <div class="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
-            <span class="text-gray-200 font-semibold">Distance</span>
-            <div class="flex bg-inset p-0.5 rounded border border-border font-mono text-[10px] font-bold">
-              <button type="button" data-unit-dist="nm" class="unit-dist-pill bg-amber text-shell px-2.5 py-1 rounded transition">NM</button>
-              <button type="button" data-unit-dist="km" class="unit-dist-pill text-gray-300 hover:text-white px-2.5 py-1 rounded transition">km</button>
+          <div class="flex items-center justify-between bg-shell border border-border rounded-[4px] px-3 py-2">
+            <span class="text-text font-medium">Distance</span>
+            <div class="grid grid-cols-2 gap-1 w-24 font-mono text-[10px]">
+              <button type="button" data-unit-dist="nm" class="unit-dist-pill ui-btn h-7 is-active">NM</button>
+              <button type="button" data-unit-dist="km" class="unit-dist-pill ui-btn h-7">km</button>
             </div>
           </div>
 
-          <div class="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
-            <span class="text-gray-200 font-semibold">Elevation</span>
-            <div class="flex bg-inset p-0.5 rounded border border-border font-mono text-[10px] font-bold">
-              <button type="button" data-unit-elev="ft" class="unit-elev-pill bg-amber text-shell px-2.5 py-1 rounded transition">ft</button>
-              <button type="button" data-unit-elev="m" class="unit-elev-pill text-gray-300 hover:text-white px-2.5 py-1 rounded transition">m</button>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
-            <span class="text-gray-200 font-semibold">Temperature</span>
-            <div class="flex bg-inset p-0.5 rounded border border-border font-mono text-[10px] font-bold">
-              <button type="button" data-unit-temp="c" class="unit-temp-pill bg-amber text-shell px-2.5 py-1 rounded transition">°C</button>
-              <button type="button" data-unit-temp="f" class="unit-temp-pill text-gray-300 hover:text-white px-2.5 py-1 rounded transition">°F</button>
+          <div class="flex items-center justify-between bg-shell border border-border rounded-[4px] px-3 py-2">
+            <span class="text-text font-medium">Elevation</span>
+            <div class="grid grid-cols-2 gap-1 w-24 font-mono text-[10px]">
+              <button type="button" data-unit-elev="ft" class="unit-elev-pill ui-btn h-7 is-active">ft</button>
+              <button type="button" data-unit-elev="m" class="unit-elev-pill ui-btn h-7">m</button>
             </div>
           </div>
         </div>
 
         <div class="space-y-2 pt-3 border-t border-border">
-          <span class="text-[10px] font-mono font-bold tracking-wider text-gray-400 uppercase block">Data Sources &amp; Attribution</span>
-          <div class="bg-inset border border-border rounded-lg p-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-mono">
-            <a href="https://openflights.org/data.html" target="_blank" class="text-amber hover:underline">OpenFlights (ODbL)</a>
-            <a href="https://github.com/vatsimnetwork/vatspy-data-project" target="_blank" class="text-amber hover:underline">VATSpy Data Project</a>
-            <a href="https://www.rainviewer.com/" target="_blank" class="text-amber hover:underline">RainViewer Radar</a>
-            <a href="https://www.visualcrossing.com/" target="_blank" class="text-amber hover:underline">Visual Crossing</a>
-            <a href="https://vatsim.net/" target="_blank" class="text-amber hover:underline">VATSIM Network</a>
-            <a href="https://www.ivao.aero/" target="_blank" class="text-amber hover:underline">IVAO Network</a>
+          <span class="text-[10px] font-mono font-semibold tracking-wider text-muted uppercase block">Data Sources &amp; Attribution</span>
+          <div class="bg-shell border border-border rounded-[4px] p-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-mono">
+            <a href="https://openflights.org/data.html" target="_blank" rel="noopener" class="text-amber hover:underline">OpenFlights (ODbL)</a>
+            <a href="https://github.com/vatsimnetwork/vatspy-data-project" target="_blank" rel="noopener" class="text-amber hover:underline">VATSpy Data Project</a>
+            <a href="https://www.rainviewer.com/" target="_blank" rel="noopener" class="text-amber hover:underline">RainViewer Radar</a>
+            <a href="https://www.esri.com/" target="_blank" rel="noopener" class="text-amber hover:underline">Esri Basemaps</a>
+            <a href="https://vatsim.net/" target="_blank" rel="noopener" class="text-amber hover:underline">VATSIM Network</a>
+            <a href="https://www.ivao.aero/" target="_blank" rel="noopener" class="text-amber hover:underline">IVAO Network</a>
           </div>
-          <p class="text-[10px] text-gray-400 leading-relaxed">
-            Hello 🐱
+          <p class="text-[10px] text-muted leading-relaxed">
+            🐱 hello world 🐱
           </p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- NO FLIGHT FOUND / ERROR MESSAGE BOX -->
-  <div id="error-modal" class="hidden fixed inset-0 z-[1100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-panel border border-amber/60 rounded-xl shadow-2xl overflow-hidden">
+  <!-- AIRCRAFT FLEET MODAL -->
+  <div id="fleet-modal" class="hidden fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-panel border border-border rounded-[4px] shadow-2xl flex flex-col max-h-[82vh] overflow-hidden">
       <div class="px-4 py-3 border-b border-border flex items-center justify-between">
-        <div class="flex items-center gap-2 text-amber font-bold text-sm">
-          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-          <span id="error-modal-title">No Matching Flight Found</span>
+        <div>
+          <h2 class="text-sm font-bold text-text">Aircraft Fleet Catalog</h2>
+          <p class="text-[10px] font-mono text-muted">GET /api/aircraft</p>
         </div>
-        <button id="btn-close-error" type="button" class="p-1 rounded bg-inset border border-border text-gray-300 hover:border-amber hover:text-amber transition">
+        <button id="btn-close-fleet" type="button" class="ui-btn w-8">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="p-4 space-y-3 text-xs">
-        <p id="error-modal-msg" class="text-gray-200 leading-relaxed">
-          No flight matched your current filters. Try widening your distance/duration slider, clearing an airport, or removing an aircraft filter.
-        </p>
-        <div class="flex gap-2 pt-1">
-          <button id="btn-error-ok" type="button" class="flex-1 bg-inset border border-border hover:border-amber text-gray-200 font-semibold py-2 rounded-lg transition">
-            Adjust Filters
-          </button>
-          <button id="btn-error-clear" type="button" class="flex-1 bg-amber hover:brightness-110 text-shell font-bold py-2 rounded-lg transition">
-            Clear &amp; Retry
-          </button>
+      <div class="p-3 border-b border-border">
+        <input id="fleet-search" type="text" placeholder="Search ICAO or aircraft name (e.g. A359, Boeing, ATR)..."
+          class="w-full bg-shell border border-border rounded-[4px] px-3 py-2 text-xs text-text font-mono focus:outline-none focus:border-amber" />
+      </div>
+      <div id="fleet-list" class="p-3 overflow-y-auto grid grid-cols-2 gap-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- AIRPORT / REGION SEARCH MODAL -->
+  <div id="airport-modal" class="hidden fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-panel border border-border rounded-[4px] shadow-2xl flex flex-col max-h-[82vh] overflow-hidden">
+      <div class="px-4 py-3 border-b border-border flex items-center justify-between">
+        <h2 id="airport-modal-title" class="text-sm font-bold text-text">Select Departure</h2>
+        <button id="btn-close-airport" type="button" class="ui-btn w-8">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-3 border-b border-border space-y-2">
+        <input id="airport-search" type="text" placeholder="Search ICAO, city, or airport name..."
+          class="w-full bg-shell border border-border rounded-[4px] px-3 py-2 text-xs text-text font-mono focus:outline-none focus:border-amber" />
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-region="Europe" class="region-pick ui-btn h-7 text-[10px]">Europe</button>
+          <button type="button" data-region="Middle East" class="region-pick ui-btn h-7 text-[10px]">Middle East</button>
+          <button type="button" data-region="North America" class="region-pick ui-btn h-7 text-[10px]">North America</button>
+          <button type="button" data-region="South America" class="region-pick ui-btn h-7 text-[10px]">South America</button>
+          <button type="button" data-region="Asia" class="region-pick ui-btn h-7 text-[10px]">Asia</button>
+          <button type="button" data-region="Africa" class="region-pick ui-btn h-7 text-[10px]">Africa</button>
+          <button type="button" data-region="Oceania" class="region-pick ui-btn h-7 text-[10px]">Oceania</button>
+        </div>
+      </div>
+      <div id="airport-list" class="p-3 overflow-y-auto space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- AIRLINE SEARCH MODAL -->
+  <div id="airline-modal" class="hidden fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-panel border border-border rounded-[4px] shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
+      <div class="px-4 py-3 border-b border-border flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-text">Airline Filter</h2>
+          <p class="text-[10px] font-mono text-muted">GET /api/airlines</p>
+        </div>
+        <button id="btn-close-airline" type="button" class="ui-btn w-8">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-3 border-b border-border">
+        <input id="airline-input" type="text" placeholder="Search ICAO, airline name, or callsign (e.g. DLH, SPEEDBIRD)..."
+          class="w-full bg-shell border border-border rounded-[4px] px-3 py-2 text-xs text-text font-mono focus:outline-none focus:border-amber" />
+      </div>
+      <div id="airline-list" class="p-3 overflow-y-auto space-y-1 flex-1 text-xs"></div>
+      <div class="px-3 py-2.5 border-t border-border flex items-center justify-between gap-2">
+        <span id="airline-selected-count" class="text-[10px] font-mono text-muted">0 selected</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-airline-any" type="button" class="ui-btn h-7 text-[10px]">Clear</button>
+          <button id="btn-airline-apply" type="button" class="ui-btn is-active h-7 px-3 text-[10px]">Apply</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- INTERACTIVE LOGIC -->
   <script>
-    const API_BASE =
-  location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-    ? 'http://localhost:8080'
-    : location.origin;
-    let currentRotation = [];
-    let activeLegIndex = 0;
+    const API_BASE = 'http://localhost:8080';
+    const PREFS_KEY = 'directto_prefs_v1';
+    const SETTINGS_KEY = 'directto_settings_v1';
 
     lucide.createIcons();
 
-    // 1. Live UTC Clock
-    setInterval(() => {
+    // 1. LIVE UTC CLOCK
+    function updateClock() {
       document.getElementById('utc-clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC';
-    }, 1000);
-
-    // 2. Pill Helpers
-    function togglePillStyle(btn, isActive) {
-      btn.classList.toggle('bg-amber', isActive);
-      btn.classList.toggle('text-shell', isActive);
-      btn.classList.toggle('border-amber', isActive);
-      btn.classList.toggle('bg-inset', !isActive);
-      btn.classList.toggle('text-gray-200', !isActive);
-      btn.classList.toggle('border-border', !isActive);
     }
+    updateClock();
+    setInterval(updateClock, 1000);
 
-    document.querySelectorAll('.cat-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        togglePillStyle(btn, !btn.classList.contains('bg-amber'));
-      });
-    });
-
-    function setupToggleRadio(selector, activeClasses, inactiveClasses) {
-      const items = document.querySelectorAll(selector);
-      items.forEach(item => {
-        item.addEventListener('click', () => {
-          const alreadyActive = item.classList.contains(activeClasses[0]);
-          items.forEach(el => {
-            el.classList.remove(...activeClasses);
-            el.classList.add(...inactiveClasses);
-          });
-          if (!alreadyActive) {
-            item.classList.remove(...inactiveClasses);
-            item.classList.add(...activeClasses);
-          }
-        });
-      });
-    }
-
-    function setupRadioGroup(selector, activeClasses, inactiveClasses) {
-      const items = document.querySelectorAll(selector);
-      items.forEach(item => {
-        item.addEventListener('click', () => {
-          items.forEach(el => {
-            el.classList.remove(...activeClasses);
-            el.classList.add(...inactiveClasses);
-          });
-          item.classList.remove(...inactiveClasses);
-          item.classList.add(...activeClasses);
-        });
-      });
-    }
-
-    setupRadioGroup('.rot-pill', ['bg-amber', 'text-shell'], ['text-gray-300']);
-    setupToggleRadio('.ftype-pill', ['bg-amber', 'text-shell', 'border-amber'], ['bg-inset', 'text-gray-200', 'border-border']);
-    setupRadioGroup('.feed-pill', ['bg-amber', 'text-shell'], ['text-gray-300']);
-
-    // 3. Aircraft Fleet Catalog & Drawer
-    let FLEET_CATALOG = [
-      { icao: 'A359', name: 'Airbus A350-900', group: 'WIDE-BODY & LONG-HAUL', tags: ['AIRBUS'] },
-      { icao: 'A339', name: 'Airbus A330-900neo', group: 'WIDE-BODY & LONG-HAUL', tags: ['AIRBUS'] },
-      { icao: 'A388', name: 'Airbus A380-800', group: 'WIDE-BODY & LONG-HAUL', tags: ['AIRBUS'] },
-      { icao: 'B789', name: 'Boeing 787-9 Dreamliner', group: 'WIDE-BODY & LONG-HAUL', tags: ['BOEING'] },
-      { icao: 'B748', name: 'Boeing 747-8', group: 'WIDE-BODY & LONG-HAUL', tags: ['BOEING'] },
-      { icao: 'B763', name: 'Boeing 767-300ER', group: 'WIDE-BODY & LONG-HAUL', tags: ['BOEING'] },
-      { icao: 'BCS3', name: 'Airbus A220-300', group: 'REGIONAL JETS & COMMUTERS', tags: ['AIRBUS', 'REGIONAL'] },
-      { icao: 'E190', name: 'Embraer E190', group: 'REGIONAL JETS & COMMUTERS', tags: ['REGIONAL'] },
-      { icao: 'E75L', name: 'Embraer E175', group: 'REGIONAL JETS & COMMUTERS', tags: ['REGIONAL'] },
-      { icao: 'CRJ9', name: 'Bombardier CRJ-900', group: 'REGIONAL JETS & COMMUTERS', tags: ['REGIONAL'] },
-      { icao: 'AT76', name: 'ATR 72-600', group: 'TURBOPROPS', tags: ['TURBOPROP', 'REGIONAL'] },
-      { icao: 'DH8D', name: 'Dash 8 Q400', group: 'TURBOPROPS', tags: ['TURBOPROP', 'REGIONAL'] },
-      { icao: 'B77F', name: 'Boeing 777F', group: 'FREIGHTERS', tags: ['BOEING', 'FREIGHTER'] },
-      { icao: 'MD11', name: 'MD-11F', group: 'FREIGHTERS', tags: ['FREIGHTER'] }
-    ];
-
-    const BASE_AIRCRAFT = ['A320', 'A321', 'B738', 'B77W'];
-    const selectedCustomFleet = new Set();
-    const appliedCustomFleet = new Set();
-    let activeMfgFilter = 'ALL';
-    let fleetSearchQuery = '';
-
-    const fleetDrawer = document.getElementById('fleet-drawer');
-    const fleetListContainer = document.getElementById('fleet-list-container');
-    const acPillsGrid = document.getElementById('ac-pills-grid');
-
-    function bindAircraftPillEvents(btn) {
-      btn.addEventListener('click', () => {
-        const icao = btn.dataset.ac;
-        if (!BASE_AIRCRAFT.includes(icao)) {
-          appliedCustomFleet.delete(icao);
-          selectedCustomFleet.delete(icao);
-          syncAppliedCustomPillsToTopBar();
-          renderFleetCatalog();
-        } else {
-          togglePillStyle(btn, !btn.classList.contains('bg-amber'));
-        }
-      });
-    }
-    document.querySelectorAll('.ac-pill').forEach(bindAircraftPillEvents);
-
-    function syncAppliedCustomPillsToTopBar() {
-      acPillsGrid.querySelectorAll('.custom-ac-pill').forEach(el => el.remove());
-      appliedCustomFleet.forEach(icao => {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.dataset.ac = icao;
-        pill.title = `Remove ${icao}`;
-        pill.className = 'ac-pill custom-ac-pill bg-amber text-shell rounded py-1.5 border border-amber transition flex items-center justify-center gap-1';
-        pill.innerHTML = `<span>${icao}</span><span class="text-[9px] opacity-75">✕</span>`;
-        bindAircraftPillEvents(pill);
-        acPillsGrid.appendChild(pill);
-      });
-
-      const badge = document.getElementById('other-fleet-badge');
-      if (appliedCustomFleet.size > 0) {
-        const list = Array.from(appliedCustomFleet);
-        badge.textContent = list.slice(0, 3).join(', ') + (list.length > 3 ? '...' : '');
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-        badge.textContent = '';
-      }
-    }
-
-    function renderFleetCatalog() {
-      const q = fleetSearchQuery.trim().toLowerCase();
-      const filtered = FLEET_CATALOG.filter(item => {
-        const tags = Array.isArray(item.tags) ? item.tags : [];
-        const matchesMfg = activeMfgFilter === 'ALL' || tags.includes(activeMfgFilter);
-        const matchesSearch = !q ||
-          item.icao.toLowerCase().includes(q) ||
-          item.name.toLowerCase().includes(q);
-        return matchesMfg && matchesSearch;
-      });
-
-      const grouped = {};
-      filtered.forEach(item => {
-        const g = item.group || 'OTHER';
-        if (!grouped[g]) grouped[g] = [];
-        grouped[g].push(item);
-      });
-
-      fleetListContainer.innerHTML = '';
-      Object.entries(grouped).forEach(([groupTitle, items]) => {
-        const section = document.createElement('div');
-        section.className = 'space-y-1.5';
-        section.innerHTML = `
-          <div class="flex items-center justify-between text-[9px] font-mono tracking-wider text-gray-400 uppercase px-0.5">
-            <span>${groupTitle}</span><span>ICAO</span>
-          </div>
-        `;
-        items.forEach(item => {
-          const checked = selectedCustomFleet.has(item.icao);
-          const row = document.createElement('div');
-          row.className = `cursor-pointer rounded-md px-2.5 py-1.5 border transition flex items-center justify-between gap-2 ${
-            checked ? 'bg-card border-amber' : 'bg-panel/70 border-border hover:border-amber/60'
-          }`;
-          row.innerHTML = `
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${
-                checked ? 'bg-amber border-amber text-shell' : 'bg-inset border-border'
-              }">
-                ${checked ? '<svg class="w-2.5 h-2.5 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
-              </div>
-              <span class="text-xs font-semibold text-white truncate">${item.name}</span>
-            </div>
-            <span class="bg-inset border border-border text-gray-200 font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0">${item.icao}</span>
-          `;
-          row.addEventListener('click', () => {
-            selectedCustomFleet.has(item.icao) ? selectedCustomFleet.delete(item.icao) : selectedCustomFleet.add(item.icao);
-            renderFleetCatalog();
-          });
-          section.appendChild(row);
-        });
-        fleetListContainer.appendChild(section);
-      });
-
-      document.getElementById('fleet-selected-count').textContent =
-        `${selectedCustomFleet.size} airframe${selectedCustomFleet.size === 1 ? '' : 's'} selected`;
-    }
-
-    async function loadOnlineFleetCatalog() {
-      try {
-        const res = await fetch(`${API_BASE}/api/aircraft`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) FLEET_CATALOG = data;
-      } catch (_) {}
-    }
-    loadOnlineFleetCatalog();
-
-    document.getElementById('btn-other-fleet').addEventListener('click', () => {
-      const isHidden = fleetDrawer.classList.toggle('hidden');
-      document.getElementById('other-fleet-chevron').classList.toggle('rotate-180', !isHidden);
-      if (!isHidden) {
-        selectedCustomFleet.clear();
-        appliedCustomFleet.forEach(icao => selectedCustomFleet.add(icao));
-        renderFleetCatalog();
-      }
-    });
-
-    document.getElementById('fleet-search').addEventListener('input', e => {
-      fleetSearchQuery = e.target.value;
-      renderFleetCatalog();
-    });
-
-    document.querySelectorAll('.fleet-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        activeMfgFilter = tab.dataset.mfg;
-        document.querySelectorAll('.fleet-tab').forEach(t => {
-          const active = t === tab;
-          t.classList.toggle('bg-amber', active);
-          t.classList.toggle('text-shell', active);
-          t.classList.toggle('bg-inset', !active);
-          t.classList.toggle('border', !active);
-          t.classList.toggle('border-border', !active);
-          t.classList.toggle('text-gray-300', !active);
-        });
-        renderFleetCatalog();
-      });
-    });
-
-    document.getElementById('btn-fleet-clear').addEventListener('click', () => {
-      selectedCustomFleet.clear();
-      renderFleetCatalog();
-    });
-
-    document.getElementById('btn-fleet-apply').addEventListener('click', () => {
-      appliedCustomFleet.clear();
-      selectedCustomFleet.forEach(icao => appliedCustomFleet.add(icao));
-      syncAppliedCustomPillsToTopBar();
-      fleetDrawer.classList.add('hidden');
-      document.getElementById('other-fleet-chevron').classList.remove('rotate-180');
-    });
-
-    document.getElementById('btn-reset-aircraft').addEventListener('click', () => {
-      selectedCustomFleet.clear();
-      appliedCustomFleet.clear();
-      syncAppliedCustomPillsToTopBar();
-      document.querySelectorAll('.ac-pill, .cat-pill').forEach(b => togglePillStyle(b, false));
-      renderFleetCatalog();
-    });
-
-    // 4. Mutually Exclusive Duration vs. Distance Sliders (Single-Target)
+    // 2. SHARED DOM REFS
     const toggleDuration = document.getElementById('toggle-duration');
     const toggleDistance = document.getElementById('toggle-distance');
-    const durationCard = document.getElementById('duration-card');
-    const distanceCard = document.getElementById('distance-card');
     const sliderDuration = document.getElementById('slider-duration');
     const sliderDistance = document.getElementById('slider-distance');
-
-    function updateSliderVisuals() {
-      const durOn = toggleDuration.checked;
-      const distOn = toggleDistance.checked;
-
-      sliderDuration.disabled = !durOn;
-      sliderDistance.disabled = !distOn;
-      durationCard.classList.toggle('opacity-45', !durOn);
-      distanceCard.classList.toggle('opacity-45', !distOn);
-
-      document.getElementById('pill-duration').className = durOn
-        ? 'w-8 h-4 bg-coral rounded-full relative transition-colors'
-        : 'w-8 h-4 bg-inset border border-border rounded-full relative transition-colors';
-      document.getElementById('dot-duration').className = durOn
-        ? 'w-3 h-3 bg-white rounded-full absolute top-0.5 right-0.5 transition-all'
-        : 'w-3 h-3 bg-gray-400 rounded-full absolute top-0.5 left-0.5 transition-all';
-
-      document.getElementById('pill-distance').className = distOn
-        ? 'w-8 h-4 bg-coral rounded-full relative transition-colors'
-        : 'w-8 h-4 bg-inset border border-border rounded-full relative transition-colors';
-      document.getElementById('dot-distance').className = distOn
-        ? 'w-3 h-3 bg-white rounded-full absolute top-0.5 right-0.5 transition-all'
-        : 'w-3 h-3 bg-gray-400 rounded-full absolute top-0.5 left-0.5 transition-all';
-    }
-
-    toggleDuration.addEventListener('change', () => {
-      if (toggleDuration.checked) toggleDistance.checked = false;
-      updateSliderVisuals();
-    });
-    toggleDistance.addEventListener('change', () => {
-      if (toggleDistance.checked) toggleDuration.checked = false;
-      updateSliderVisuals();
-    });
-
-    sliderDuration.addEventListener('input', e => {
-      const mins = parseInt(e.target.value, 10);
-      const h = String(Math.floor(mins / 60)).padStart(2, '0');
-      const m = String(mins % 60).padStart(2, '0');
-      document.getElementById('duration-val').textContent = `${h}h ${m}m`;
-    });
-
-    sliderDistance.addEventListener('input', e => {
-      document.getElementById('distance-val').textContent = formatDistance(e.target.value);
-    });
-
-    // 5. Route & Region Modal + Clear (×) Buttons
-    const REGIONS = ['Europe', 'Middle East', 'North America', 'South America', 'Asia', 'Africa', 'Oceania'];
-    let airportCatalog = [];
-    let airportsLoading = false;
-    let routeModalTarget = 'origin';
-    let routeActiveTab = 'airports';
-
-    async function loadAirportCatalog() {
-      if (airportsLoading || airportCatalog.length > 0) return;
-      airportsLoading = true;
-      try {
-        const res = await fetch(`${API_BASE}/api/airports`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        airportCatalog = Array.isArray(data) ? data : (data.airports || []);
-      } catch (err) {
-        console.warn('Failed to load /api/airports:', err.message);
-      } finally {
-        airportsLoading = false;
-        if (!document.getElementById('route-modal').classList.contains('hidden')) {
-          renderRouteList(document.getElementById('route-search').value);
-        }
-      }
-    }
-    loadAirportCatalog();
-
-    function openRouteModal(target) {
-      routeModalTarget = target;
-      document.getElementById('route-modal-title').textContent =
-        target === 'origin' ? 'Select Departure Airport or Region' : 'Select Destination Airport or Region';
-      document.getElementById('route-search').value = '';
-      document.getElementById('route-modal').classList.remove('hidden');
-      if (airportCatalog.length === 0) {
-        document.getElementById('route-list').innerHTML =
-          '<div class="text-center text-gray-400 py-6 font-mono text-xs">Loading airports...</div>';
-        loadAirportCatalog();
-      } else {
-        renderRouteList('');
-      }
-      setTimeout(() => document.getElementById('route-search').focus(), 50);
-    }
-
-    function closeRouteModal() {
-      document.getElementById('route-modal').classList.add('hidden');
-    }
-
-    function renderRouteList(query) {
-      const q = (query || '').trim().toLowerCase();
-      const list = document.getElementById('route-list');
-      list.innerHTML = '';
-
-      if (routeActiveTab === 'regions') {
-        REGIONS.filter(r => !q || r.toLowerCase().includes(q)).forEach(reg => {
-          const item = document.createElement('button');
-          item.type = 'button';
-          item.className = 'w-full text-left px-3 py-2 rounded bg-inset border border-border hover:border-amber text-white font-semibold transition flex items-center justify-between';
-          item.innerHTML = `<span>Region: ${reg}</span><span class="text-[10px] font-mono text-amber">REGION</span>`;
-          item.addEventListener('click', () => {
-            if (routeModalTarget === 'origin') {
-              document.getElementById('origin-select').value = '';
-              document.getElementById('origin-region').value = reg;
-              document.getElementById('origin-label').textContent = `Region: ${reg}`;
-            } else {
-              document.getElementById('dest-select').value = '';
-              document.getElementById('dest-region').value = reg;
-              document.getElementById('dest-label').textContent = `Region: ${reg}`;
-            }
-            closeRouteModal();
-          });
-          list.appendChild(item);
-        });
-        return;
-      }
-
-      const matches = airportCatalog.filter(a => {
-        if (!q) return true;
-        return (a.icao || '').toLowerCase().includes(q) ||
-               (a.city || '').toLowerCase().includes(q) ||
-               (a.name || '').toLowerCase().includes(q) ||
-               (a.country_name || '').toLowerCase().includes(q);
-      }).slice(0, 80);
-
-      if (matches.length === 0) {
-        list.innerHTML = '<div class="text-center text-gray-400 py-6 font-mono text-xs">No matching airports found</div>';
-        return;
-      }
-
-      matches.forEach(a => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'w-full text-left px-3 py-2 rounded bg-inset border border-border hover:border-amber transition flex items-center justify-between gap-2';
-        item.innerHTML = `
-          <div class="truncate">
-            <span class="font-bold text-amber font-mono">${a.icao}</span>
-            <span class="text-white ml-1.5">${a.city}</span>
-            <span class="text-gray-400 text-[10px] ml-1">${a.name}</span>
-          </div>
-          <span class="text-[9px] font-mono text-gray-400 shrink-0">${a.region || ''}</span>
-        `;
-        item.addEventListener('click', () => {
-          if (routeModalTarget === 'origin') {
-            document.getElementById('origin-select').value = a.icao;
-            document.getElementById('origin-region').value = '';
-            document.getElementById('origin-label').textContent = `${a.icao} / ${a.city}`;
-          } else {
-            document.getElementById('dest-select').value = a.icao;
-            document.getElementById('dest-region').value = '';
-            document.getElementById('dest-label').textContent = `${a.icao} / ${a.city}`;
-          }
-          closeRouteModal();
-        });
-        list.appendChild(item);
-      });
-    }
-
-    document.getElementById('btn-pick-origin').addEventListener('click', () => openRouteModal('origin'));
-    document.getElementById('btn-pick-dest').addEventListener('click', () => openRouteModal('dest'));
-    document.getElementById('btn-close-route-modal').addEventListener('click', closeRouteModal);
-    document.getElementById('route-modal').addEventListener('click', e => {
-      if (e.target.id === 'route-modal') closeRouteModal();
-    });
-    document.getElementById('route-search').addEventListener('input', e => renderRouteList(e.target.value));
-    document.querySelectorAll('.route-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        routeActiveTab = tab.dataset.rtab;
-        document.querySelectorAll('.route-tab').forEach(p => {
-          const active = p === tab;
-          p.classList.toggle('bg-amber', active);
-          p.classList.toggle('text-shell', active);
-          p.classList.toggle('border-amber', active);
-          p.classList.toggle('bg-inset', !active);
-          p.classList.toggle('text-gray-200', !active);
-        });
-        renderRouteList(document.getElementById('route-search').value);
-      });
-    });
-
-    document.getElementById('btn-swap-route').addEventListener('click', () => {
-      const oIcao = document.getElementById('origin-select');
-      const dIcao = document.getElementById('dest-select');
-      const oReg = document.getElementById('origin-region');
-      const dReg = document.getElementById('dest-region');
-      const oLbl = document.getElementById('origin-label');
-      const dLbl = document.getElementById('dest-label');
-
-      [oIcao.value, dIcao.value] = [dIcao.value, oIcao.value];
-      [oReg.value, dReg.value] = [dReg.value, oReg.value];
-      [oLbl.textContent, dLbl.textContent] = [dLbl.textContent, oLbl.textContent];
-      if (!oIcao.value && !oReg.value) oLbl.textContent = 'Any Departure';
-      if (!dIcao.value && !dReg.value) dLbl.textContent = 'Any Destination';
-    });
-
-    function updateRouteClearButtons() {
-      const hasOrigin =
-        Boolean(document.getElementById('origin-select')?.value) ||
-        Boolean(document.getElementById('origin-region')?.value);
-      const hasDest =
-        Boolean(document.getElementById('dest-select')?.value) ||
-        Boolean(document.getElementById('dest-region')?.value);
-
-      document.getElementById('btn-clear-origin')?.classList.toggle('hidden', !hasOrigin);
-      document.getElementById('btn-clear-dest')?.classList.toggle('hidden', !hasDest);
-    }
-
-    document.getElementById('btn-clear-origin').addEventListener('click', e => {
-      e.stopPropagation();
-      document.getElementById('origin-select').value = '';
-      document.getElementById('origin-region').value = '';
-      document.getElementById('origin-label').textContent = 'Any Departure';
-      updateRouteClearButtons();
-    });
-
-    document.getElementById('btn-clear-dest').addEventListener('click', e => {
-      e.stopPropagation();
-      document.getElementById('dest-select').value = '';
-      document.getElementById('dest-region').value = '';
-      document.getElementById('dest-label').textContent = 'Any Destination';
-      updateRouteClearButtons();
-    });
-
-    updateRouteClearButtons();
-    const routeObserver = new MutationObserver(updateRouteClearButtons);
-    routeObserver.observe(document.getElementById('origin-label'), { childList: true, characterData: true, subtree: true });
-    routeObserver.observe(document.getElementById('dest-label'), { childList: true, characterData: true, subtree: true });
-
-    // 5B. Airline Picker Modal (Multi-Select)
-    let airlineCatalog = [];
-    let airlinesLoading = false;
-    const appliedAirlines = new Set();
-    const draftAirlines = new Set();
-
-    async function loadAirlineCatalog() {
-      if (airlinesLoading || airlineCatalog.length > 0) return;
-      airlinesLoading = true;
-      try {
-        const res = await fetch(`${API_BASE}/api/airlines`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        airlineCatalog = Array.isArray(data) ? data : [];
-      } catch (err) {
-        console.warn('Failed to load /api/airlines:', err.message);
-      } finally {
-        airlinesLoading = false;
-        if (!document.getElementById('airline-modal').classList.contains('hidden')) {
-          renderAirlineList(document.getElementById('airline-search').value);
-        }
-      }
-    }
-    loadAirlineCatalog();
-
-    function syncAirlineLabel() {
-      const list = Array.from(appliedAirlines);
-      const hidden = document.getElementById('airline-select');
-      const label = document.getElementById('airline-label');
-      const container = document.getElementById('selected-airlines-list');
-
-      hidden.value = list.join(',');
-      document.getElementById('btn-clear-airline')?.classList.toggle('hidden', list.length === 0);
-
-      if (list.length === 0) {
-        label.textContent = 'Any Airline';
-        container.innerHTML = '';
-        container.classList.add('hidden');
-        return;
-      }
-
-      label.textContent = list.length === 1
-        ? '1 airline selected (click to add more)'
-        : `${list.length} airlines selected (click to add more)`;
-
-      container.innerHTML = '';
-      list.forEach(code => {
-        const match = airlineCatalog.find(a => a.icao === code);
-        const name = match ? match.name : '';
-
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-2 bg-inset border border-border rounded px-2.5 py-1.5 text-xs';
-        row.innerHTML = `
-          <div class="truncate min-w-0">
-            <span class="font-bold font-mono text-amber">${code}</span>
-            ${name ? `<span class="text-gray-200 ml-1.5">${name}</span>` : ''}
-          </div>
-          <button type="button" data-remove-airline="${code}" title="Remove ${code}"
-                  class="p-0.5 rounded text-gray-400 hover:text-coral hover:bg-card transition shrink-0">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        `;
-
-        row.querySelector('[data-remove-airline]').addEventListener('click', () => {
-          appliedAirlines.delete(code);
-          draftAirlines.delete(code);
-          syncAirlineLabel();
-        });
-
-        container.appendChild(row);
-      });
-
-      container.classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function openAirlineModal() {
-      draftAirlines.clear();
-      appliedAirlines.forEach(code => draftAirlines.add(code));
-      document.getElementById('airline-search').value = '';
-      document.getElementById('airline-modal').classList.remove('hidden');
-      if (airlineCatalog.length === 0) {
-        document.getElementById('airline-list').innerHTML =
-          '<div class="text-center text-gray-400 py-6 font-mono text-xs">Loading airlines...</div>';
-        loadAirlineCatalog();
-      } else {
-        renderAirlineList('');
-      }
-      setTimeout(() => document.getElementById('airline-search').focus(), 50);
-    }
-
-    function closeAirlineModal() {
-      document.getElementById('airline-modal').classList.add('hidden');
-    }
-
-    function renderAirlineList(query) {
-      const q = (query || '').trim().toLowerCase();
-      const list = document.getElementById('airline-list');
-      list.innerHTML = '';
-
-      const matches = airlineCatalog
-        .filter(a => {
-          if (!q) return true;
-          return (a.icao || '').toLowerCase().includes(q) ||
-                 (a.name || '').toLowerCase().includes(q) ||
-                 (a.callsign || '').toLowerCase().includes(q);
-        })
-        .sort((a, b) => {
-          const aSel = draftAirlines.has(a.icao) ? 0 : 1;
-          const bSel = draftAirlines.has(b.icao) ? 0 : 1;
-          return aSel - bSel;
-        })
-        .slice(0, 80);
-
-      if (matches.length === 0) {
-        list.innerHTML = '<div class="text-center text-gray-400 py-6 font-mono text-xs">No matching airlines found</div>';
-      } else {
-        matches.forEach(a => {
-          const checked = draftAirlines.has(a.icao);
-          const item = document.createElement('button');
-          item.type = 'button';
-          item.className = `w-full text-left px-3 py-2 rounded border transition flex items-center justify-between gap-2 ${
-            checked ? 'bg-card border-amber' : 'bg-inset border-border hover:border-amber/60'
-          }`;
-          item.innerHTML = `
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${
-                checked ? 'bg-amber border-amber text-shell' : 'bg-panel border-border'
-              }">
-                ${checked ? '<svg class="w-2.5 h-2.5 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
-              </div>
-              <div class="truncate">
-                <span class="font-bold text-amber font-mono">${a.icao}</span>
-                <span class="text-white ml-1.5">${a.name}</span>
-              </div>
-            </div>
-            <span class="text-[9px] font-mono text-gray-400 shrink-0">${a.callsign || ''}</span>
-          `;
-          item.addEventListener('click', () => {
-            draftAirlines.has(a.icao) ? draftAirlines.delete(a.icao) : draftAirlines.add(a.icao);
-            renderAirlineList(document.getElementById('airline-search').value);
-          });
-          list.appendChild(item);
-        });
-      }
-
-      document.getElementById('airline-selected-count').textContent =
-        `${draftAirlines.size} airline${draftAirlines.size === 1 ? '' : 's'} selected`;
-    }
-
-    document.getElementById('btn-pick-airline').addEventListener('click', openAirlineModal);
-    document.getElementById('btn-close-airline-modal').addEventListener('click', closeAirlineModal);
-    document.getElementById('airline-modal').addEventListener('click', e => {
-      if (e.target.id === 'airline-modal') closeAirlineModal();
-    });
-    document.getElementById('airline-search').addEventListener('input', e => renderAirlineList(e.target.value));
-    document.getElementById('btn-airline-modal-clear').addEventListener('click', () => {
-      draftAirlines.clear();
-      renderAirlineList(document.getElementById('airline-search').value);
-    });
-    document.getElementById('btn-airline-modal-apply').addEventListener('click', () => {
-      appliedAirlines.clear();
-      draftAirlines.forEach(code => appliedAirlines.add(code));
-      syncAirlineLabel();
-      closeAirlineModal();
-    });
-    document.getElementById('btn-clear-airline').addEventListener('click', e => {
-      e.stopPropagation();
-      appliedAirlines.clear();
-      draftAirlines.clear();
-      syncAirlineLabel();
-    });
-
-    // 6. Clear All Filters
-    function clearAllFilters() {
-      document.querySelectorAll('.ac-pill, .cat-pill, .ftype-pill').forEach(btn => togglePillStyle(btn, false));
-      selectedCustomFleet.clear();
-      appliedCustomFleet.clear();
-      syncAppliedCustomPillsToTopBar();
-
-      appliedAirlines.clear();
-      draftAirlines.clear();
-      syncAirlineLabel();
-
-      document.getElementById('origin-select').value = '';
-      document.getElementById('dest-select').value = '';
-      document.getElementById('origin-region').value = '';
-      document.getElementById('dest-region').value = '';
-      document.getElementById('origin-label').textContent = 'Any Departure';
-      document.getElementById('dest-label').textContent = 'Any Destination';
-      updateRouteClearButtons();
-
-      toggleDuration.checked = false;
-      toggleDistance.checked = false;
-      updateSliderVisuals();
-    }
-    document.getElementById('btn-clear-all').addEventListener('click', clearAllFilters);
-
-    // 7. Copy Callsign
-    document.getElementById('btn-copy-cs').addEventListener('click', () => {
-      const cs = document.getElementById('callsign-badge').textContent.trim();
-      if (cs && cs !== '—') navigator.clipboard.writeText(cs);
-    });
-
-    // 8. Leaflet Map, Style Switcher, Solar Terminator, Weather Radar & Temp Map
-    const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([30.0, 15.0], 3);
-    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank">Leaflet</a>');
-    
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-    const tileLayers = {
-      dark: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { className: 'dark-radar-tiles' }),
-      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'),
-      sec: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
-    };
-    let activeTileLayer = tileLayers.dark.addTo(map);
-
-    document.querySelectorAll('.style-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.style-pill').forEach(b => {
-          b.classList.remove('bg-amber', 'text-shell');
-          b.classList.add('text-neon');
-        });
-        btn.classList.remove('text-neon');
-        btn.classList.add('bg-amber', 'text-shell');
-
-        map.removeLayer(activeTileLayer);
-        activeTileLayer = tileLayers[btn.dataset.mapstyle].addTo(map);
-      });
-    });
-
-    const solarTerminator = L.terminator({
-      fillColor: '#090D16',
-      fillOpacity: 0.45,
-      color: '#E2B44A',
-      weight: 1.2
-    });
-
-    document.getElementById('toggle-solar').addEventListener('change', e => {
-      e.target.checked ? solarTerminator.addTo(map) : map.removeLayer(solarTerminator);
-    });
-
-    // Live Weather Radar Overlay (RainViewer Public API)
-    let weatherRadarLayer = null;
-    let weatherRefreshTimer = null;
-    const toggleWeatherRadar = document.getElementById('toggle-weather-radar');
-
-    async function loadWeatherRadar() {
-      if (!toggleWeatherRadar.checked) return;
-      try {
-        const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const past = data?.radar?.past || [];
-        if (!past.length || !data.host) return;
-
-        const latest = past[past.length - 1];
-        const tileUrl = `${data.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
-
-        if (weatherRadarLayer) map.removeLayer(weatherRadarLayer);
-        weatherRadarLayer = L.tileLayer(tileUrl, {
-          opacity: 0.65,
-          maxNativeZoom: 7,
-          maxZoom: 18,
-          zIndex: 5,
-          attribution: 'Weather data by <a href="https://www.rainviewer.com/" target="_blank" style="color:#E2B44A;">RainViewer</a>'
-        }).addTo(map);
-      } catch (err) {
-        console.warn('Weather radar fetch failed:', err.message);
-      }
-    }
-
-    function stopWeatherRadar() {
-      if (weatherRefreshTimer) {
-        clearInterval(weatherRefreshTimer);
-        weatherRefreshTimer = null;
-      }
-      if (weatherRadarLayer) {
-        map.removeLayer(weatherRadarLayer);
-        weatherRadarLayer = null;
-      }
-    }
-
-    toggleWeatherRadar.addEventListener('change', e => {
-      if (e.target.checked) {
-        loadWeatherRadar();
-        weatherRefreshTimer = setInterval(loadWeatherRadar, 5 * 60 * 1000);
-      } else {
-        stopWeatherRadar();
-      }
-    });
-
-    // Live Temperature Map Overlay (Visual Crossing Free Tiles + Legend Bar)
-    const tempMapLayer = L.tileLayer(
-      'https://maps.visualcrossing.com/VisualCrossingWebServices/rest/api/v1/map/tile/temp/{z}/{x}/{y}.webp?time=latest&unitGroup=metric',
-      {
-        opacity: 0.5,
-        tileSize: 256,
-        maxZoom: 14,
-        zIndex: 4,
-        attribution: 'Weather data © <a href="https://www.visualcrossing.com/" target="_blank" style="color:#E2B44A;">Visual Crossing</a>'
-      }
-    );
-
-    const tempLegend = document.getElementById('temp-legend');
-    const toggleTempMap = document.getElementById('toggle-temp-map');
-
-    toggleTempMap.addEventListener('change', e => {
-      if (e.target.checked) {
-        tempMapLayer.addTo(map);
-        tempLegend.classList.remove('hidden');
-      } else {
-        map.removeLayer(tempMapLayer);
-        tempLegend.classList.add('hidden');
-      }
-    });
-
-    // Route Line Drawing (Supports Single & Multi-Leg Rotations)
-    const routeLayer = L.layerGroup().addTo(map);
-    function drawRotation(legs, activeIdx = 0) {
-      routeLayer.clearLayers();
-      if (!Array.isArray(legs) || legs.length === 0) return;
-
-      const allCoords = [];
-      const seenPins = new Set();
-
-      legs.forEach((leg, i) => {
-        const isActive = i === activeIdx;
-        const pts = [[leg.origin_lat, leg.origin_lon], [leg.dest_lat, leg.dest_lon]];
-        allCoords.push(...pts);
-
-        L.polyline(pts, {
-          color: isActive ? '#D4FF33' : '#E2B44A',
-          weight: isActive ? 3 : 2,
-          opacity: isActive ? 1 : 0.45,
-          dashArray: isActive ? '6, 6' : '4, 8'
-        }).addTo(routeLayer);
-
-        if (!seenPins.has(leg.origin_icao)) {
-          seenPins.add(leg.origin_icao);
-          L.circleMarker([leg.origin_lat, leg.origin_lon], {
-            radius: 5,
-            color: i === 0 ? '#E2B44A' : '#38BDF8',
-            fillOpacity: 1
-          }).bindTooltip(leg.origin_icao, { permanent: true }).addTo(routeLayer);
-        }
-
-        if (!seenPins.has(leg.dest_icao)) {
-          seenPins.add(leg.dest_icao);
-          L.circleMarker([leg.dest_lat, leg.dest_lon], {
-            radius: 5,
-            color: isActive ? '#D4FF33' : '#E2B44A',
-            fillOpacity: 1
-          }).bindTooltip(leg.dest_icao, { permanent: true }).addTo(routeLayer);
-        }
-      });
-
-      if (allCoords.length > 0) {
-        map.fitBounds(L.latLngBounds(allCoords), { padding: [60, 60] });
-      }
-    }
-
-    // 9. Live Radar Overlay (VATSIM / IVAO / OFF)
-    const firLayer = L.layerGroup().addTo(map);
-    const trafficLayer = L.layerGroup().addTo(map);
-    const toggleFir = document.getElementById('toggle-fir');
-    const toggleTraffic = document.getElementById('toggle-traffic');
-
-    let activeFeed = 'off';
-    let lastNetworkData = { pilots: [], controllers: [] };
-    let firGeoJson = null;
-    let firNameMap = new Map();
-    let prefixToBoundaryMap = new Map();
-
-    toggleFir.addEventListener('change', e => {
-      if (e.target.checked) {
-        firLayer.addTo(map);
-        renderFirs();
-      } else {
-        map.removeLayer(firLayer);
-      }
-    });
-
-    toggleTraffic.addEventListener('change', e => {
-      if (e.target.checked) {
-        trafficLayer.addTo(map);
-        renderTraffic();
-      } else {
-        map.removeLayer(trafficLayer);
-      }
-    });
-
-    document.querySelectorAll('.feed-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeFeed = btn.dataset.feed;
-        fetchNetworkFeed();
-      });
-    });
-
-    async function loadFirData() {
-      if (firGeoJson && firNameMap.size > 0) return { geo: firGeoJson, names: firNameMap };
-      try {
-        const [geoRes, datRes] = await Promise.all([
-          fetch('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/Boundaries.geojson'),
-          fetch('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/VATSpy.dat')
-        ]);
-        if (geoRes.ok) firGeoJson = await geoRes.json();
-        if (datRes.ok) {
-          const text = await datRes.text();
-          let inFirSection = false;
-          for (const rawLine of text.split('\n')) {
-            const line = rawLine.trim();
-            if (!line || line.startsWith(';')) continue;
-            if (line.startsWith('[')) {
-              inFirSection = line.toUpperCase() === '[FIRS]';
-              continue;
-            }
-            if (inFirSection) {
-              const parts = line.split('|');
-              if (parts.length >= 2) {
-                const icao = parts[0].trim();
-                const name = parts[1].trim();
-                const prefix = (parts[2] || '').trim();
-                const boundaryId = (parts[3] || icao).trim();
-                firNameMap.set(icao, name);
-                if (boundaryId) {
-                  firNameMap.set(boundaryId, name);
-                  prefixToBoundaryMap.set(icao, boundaryId);
-                  if (prefix) prefixToBoundaryMap.set(prefix, boundaryId);
-                }
-              }
-            }
-          }
-        }
-      } catch (e) {
-        console.warn('FIR data fetch failed:', e.message);
-      }
-      return { geo: firGeoJson, names: firNameMap };
-    }
-
-    async function renderFirs() {
-      if (!toggleFir.checked || activeFeed === 'off') return;
-      const { geo, names } = await loadFirData();
-      if (!geo) return;
-
-      firLayer.clearLayers();
-      const activeAtcMap = new Map();
-      (lastNetworkData.controllers || []).forEach(c => {
-        if ((c.facility || 0) >= 5) {
-          const callsignPrefix = (c.callsign || '').split('_')[0];
-          const boundaryId = prefixToBoundaryMap.get(callsignPrefix) || callsignPrefix;
-          if (boundaryId && !activeAtcMap.has(boundaryId)) activeAtcMap.set(boundaryId, c);
-        }
-      });
-
-      const netLabel = activeFeed.toUpperCase();
-      L.geoJSON(geo, {
-        filter: feature => activeAtcMap.has(feature.properties?.id || ''),
-        style: () => ({ color: '#10B981', weight: 1.5, fillColor: '#10B981', fillOpacity: 0.14 }),
-        onEachFeature: (feature, layer) => {
-          const id = feature.properties?.id || 'FIR';
-          const firName = names.get(id) || feature.properties?.name || id;
-          const atc = activeAtcMap.get(id);
-          layer.bindTooltip(
-            `<span style="color:#10B981;font-weight:bold;">${firName} FIR</span> (${id}) • ${atc.frequency || ''}`,
-            { sticky: true, className: 'fir-tooltip' }
-          );
-          layer.bindPopup(
-            `<strong style="color:#10B981">${firName} FIR (${id}) — ${netLabel}</strong><br>` +
-            `Controller: <strong>${atc.callsign}</strong><br>` +
-            `Frequency: <strong>${atc.frequency || '—'}</strong>`
-          );
-        }
-      }).addTo(firLayer);
-    }
-
-    function renderTraffic() {
-      if (!toggleTraffic.checked || activeFeed === 'off') return;
-      trafficLayer.clearLayers();
-
-      const bounds = map.getBounds().pad(0.15);
-      const visible = (lastNetworkData.pilots || []).filter(p =>
-        typeof p.lat === 'number' &&
-        typeof p.lon === 'number' &&
-        bounds.contains([p.lat, p.lon])
-      );
-
-      const fillHex = activeFeed === 'ivao' ? '#38BDF8' : '#E2B44A';
-      const netTag = activeFeed.toUpperCase();
-
-      visible.slice(0, 600).forEach(p => {
-        const hdg = p.hdg || 0;
-        const icon = L.divIcon({
-          className: 'ac-marker',
-          iconSize: [18, 18],
-          iconAnchor: [9, 9],
-          html: `<svg width="16" height="16" viewBox="0 0 24 24" style="transform: rotate(${hdg}deg); filter: drop-shadow(0 0 2px #000);">
-                   <path fill="${fillHex}" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-                 </svg>`
-        });
-        L.marker([p.lat, p.lon], { icon })
-          .bindPopup(
-            `<span style="color:${fillHex};font-size:10px;font-weight:bold;">[${netTag}]</span> ` +
-            `<strong>${p.callsign}</strong> (${p.aircraft || '—'})<br>` +
-            `${p.dep || '----'} ➔ ${p.arr || '----'}<br>` +
-            `FL${Math.round((p.alt || 0) / 100)} • ${p.gs || 0} kt • HDG ${hdg}°`
-          )
-          .addTo(trafficLayer);
-      });
-    }
-
-    map.on('moveend zoomend', renderTraffic);
-
-    async function fetchNetworkFeed() {
-      const requestedFeed = activeFeed;
-      const statusText = document.getElementById('net-status-text');
-      const overlayBadge = document.getElementById('overlay-badge');
-      const statusDot = document.querySelector('#net-status-pill > span:first-child');
-
-      const setBadge = (label, isLive) => {
-        if (overlayBadge) {
-          overlayBadge.textContent = label;
-          overlayBadge.className = isLive
-            ? 'text-[9px] font-mono bg-emerald/20 text-emerald px-1.5 py-0.5 rounded font-bold'
-            : 'text-[9px] font-mono bg-inset text-gray-400 border border-border px-1.5 py-0.5 rounded font-bold';
-        }
-        if (statusDot) {
-          statusDot.className = isLive
-            ? 'w-2 h-2 rounded-full bg-emerald animate-pulse'
-            : 'w-2 h-2 rounded-full bg-gray-500';
-        }
-      };
-
-      if (requestedFeed === 'off') {
-        lastNetworkData = { pilots: [], controllers: [] };
-        statusText.textContent = 'NETWORK: OFF';
-        setBadge('OFF', false);
-        trafficLayer.clearLayers();
-        firLayer.clearLayers();
-        return;
-      }
-
-      try {
-        const res = await fetch(`${API_BASE}/api/network/${requestedFeed}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const data = await res.json();
-        if (requestedFeed !== activeFeed) return;
-
-        lastNetworkData = data;
-        const pilots = (data.total_pilots ?? (data.pilots?.length || 0)).toLocaleString();
-        const atc = data.total_controllers ?? (data.controllers?.length || 0);
-
-        statusText.textContent = `${requestedFeed.toUpperCase()}: ${pilots} Pilots / ${atc} ATC`;
-        setBadge('LIVE', true);
-
-        renderTraffic();
-        renderFirs();
-      } catch (err) {
-        if (requestedFeed !== activeFeed) return;
-        console.warn(`${requestedFeed.toUpperCase()} feed error:`, err.message);
-        lastNetworkData = { pilots: [], controllers: [] };
-        statusText.textContent = `${requestedFeed.toUpperCase()}: Offline`;
-        setBadge('OFFLINE', false);
-        trafficLayer.clearLayers();
-        firLayer.clearLayers();
-      }
-    }
-
-    fetchNetworkFeed();
-    setInterval(fetchNetworkFeed, 30000);
-
-    // 10. Error Modal Message Box
-    function showMessageBox(title, message) {
-      document.getElementById('error-modal-title').textContent = title;
-      document.getElementById('error-modal-msg').textContent = message;
-      document.getElementById('error-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeMessageBox() {
-      document.getElementById('error-modal').classList.add('hidden');
-    }
-
-    document.getElementById('btn-close-error').addEventListener('click', closeMessageBox);
-    document.getElementById('btn-error-ok').addEventListener('click', closeMessageBox);
-    document.getElementById('btn-error-clear').addEventListener('click', () => {
-      closeMessageBox();
-      clearAllFilters();
-      rollFlight();
-    });
-    document.getElementById('error-modal').addEventListener('click', e => {
-      if (e.target.id === 'error-modal') closeMessageBox();
-    });
-
-    // 11. Flight Category Parser (VFR / MVFR / IFR / LIFR)
-    function parseFlightCategory(metar) {
-      if (!metar || /UNAVAILABLE/i.test(metar)) return null;
-      const text = metar.toUpperCase();
-      if (/\bCAVOK\b/.test(text)) return 'VFR';
-
-      let visSm = 10;
-      let ceilingFt = 99999;
-
-      const smMatch = text.match(/\b(?:P)?(\d+\s+\d+\/\d+|\d+\/\d+|\d+)SM\b/);
-      if (smMatch) {
-        const raw = smMatch[1].trim();
-        if (raw.includes(' ')) {
-          const [whole, frac] = raw.split(/\s+/);
-          const [n, d] = frac.split('/').map(Number);
-          visSm = Number(whole) + (n / d);
-        } else if (raw.includes('/')) {
-          const [n, d] = raw.split('/').map(Number);
-          visSm = n / d;
-        } else {
-          visSm = Number(raw);
-        }
-      } else {
-        const mMatch = text.match(/\b(?:KT|VRB\d+KT|\d{3}V\d{3})\s+(\d{4})\b/);
-        if (mMatch) {
-          visSm = Number(mMatch[1]) / 1609.34;
-        }
-      }
-
-      const cloudMatches = [...text.matchAll(/\b(BKN|OVC|VV)(\d{3})\b/g)];
-      cloudMatches.forEach(m => {
-        const baseFt = Number(m[2]) * 100;
-        if (baseFt < ceilingFt) ceilingFt = baseFt;
-      });
-
-      if (visSm < 1 || ceilingFt < 500) return 'LIFR';
-      if (visSm < 3 || ceilingFt < 1000) return 'IFR';
-      if (visSm <= 5 || ceilingFt <= 3000) return 'MVFR';
-      return 'VFR';
-    }
-
-    function applyFlightCategoryBadge(el, category) {
-      if (!el) return;
-      if (!category) {
-        el.classList.add('hidden');
-        return;
-      }
-      const styles = {
-        VFR:  'bg-emerald/20 text-emerald border-emerald/60',
-        MVFR: 'bg-sky/20 text-sky border-sky/60',
-        IFR:  'bg-coral/20 text-coral border-coral/60',
-        LIFR: 'bg-purple-500/20 text-purple-300 border-purple-400/60'
-      };
-      el.textContent = category;
-      el.className = `text-[10px] font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${styles[category] || styles.VFR}`;
-    }
-
-    // 11B. Settings & Unit Preferences (Persisted in localStorage)
-    const SETTINGS_KEY = 'directto_settings_v1';
-    const DEFAULT_SETTINGS = { dist: 'nm', elev: 'ft', temp: 'c' };
+    const flightDrawer = document.getElementById('flight-drawer');
+    const btnShowDrawer = document.getElementById('btn-show-drawer');
+    const btnShowDrawerLabel = document.getElementById('btn-show-drawer-label');
+    const multiLegCountRow = document.getElementById('multi-leg-count-row');
+
+    // 3. SETTINGS & UNIT PREFERENCES
+    const DEFAULT_SETTINGS = { dist: 'nm', elev: 'ft' };
     let userSettings = { ...DEFAULT_SETTINGS };
+    let lastFlightData = null;
 
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -1745,74 +764,77 @@
     } catch (_) {}
 
     function saveSettings() {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings));
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (_) {}
+    }
+
+    function fmtMins(mins) {
+      const n = Number(mins) || 0;
+      return `${String(Math.floor(n / 60)).padStart(2, '0')}h ${String(n % 60).padStart(2, '0')}m`;
     }
 
     function formatDistance(nm) {
-      const n = Number(nm) || 0;
+      const val = Number(nm);
+      if (!Number.isFinite(val)) return '—';
       if (userSettings.dist === 'km') {
-        return `${Math.round(n * 1.852).toLocaleString()} km`;
+        return `${Math.round(val * 1.852).toLocaleString()} km`;
       }
-      return `${Math.round(n).toLocaleString()} NM`;
+      return `${Math.round(val).toLocaleString()} NM`;
     }
 
     function formatElevation(ft) {
-      const n = Number(ft) || 0;
+      if (ft === null || ft === undefined || ft === '') return '—';
+      const val = Number(ft);
+      if (!Number.isFinite(val)) return '—';
       if (userSettings.elev === 'm') {
-        return `${Math.round(n * 0.3048).toLocaleString()} m`;
+        return `${Math.round(val * 0.3048).toLocaleString()} m`;
       }
-      return `${Math.round(n).toLocaleString()} ft`;
+      return `${Math.round(val).toLocaleString()} ft`;
     }
 
-    function updateTempLegend() {
-      const legend = document.getElementById('temp-legend');
-      if (!legend) return;
-      const isF = userSettings.temp === 'f';
-      const ticks = isF
-        ? ['°F', -22, -4, 14, 32, 50, 68, 86, 104, 122]
-        : ['°C', -30, -20, -10, 0, 10, 20, 30, 40, 50];
-      legend.innerHTML = ticks
-        .map((t, i) => `<span${i === 0 ? ' class="opacity-90"' : ''}>${t}</span>`)
-        .join('');
-
-      const group = isF ? 'us' : 'metric';
-      const nextUrl = `https://maps.visualcrossing.com/VisualCrossingWebServices/rest/api/v1/map/tile/temp/{z}/{x}/{y}.webp?time=latest&unitGroup=${group}`;
-      if (tempMapLayer._url !== nextUrl) {
-        tempMapLayer.setUrl(nextUrl);
-      }
+    function updateDistanceScaleLabels() {
+      const scale = document.getElementById('distance-scale');
+      if (!scale) return;
+      const isKm = userSettings.dist === 'km';
+      const spans = scale.querySelectorAll('span[data-nm]');
+      spans.forEach((span, idx) => {
+        const nm = Number(span.dataset.nm);
+        const val = isKm ? Math.round((nm * 1.852) / 100) * 100 : nm;
+        const suffix = idx === spans.length - 1 ? (isKm ? ' km' : ' nm') : '';
+        span.textContent = val.toLocaleString() + suffix;
+      });
     }
 
     function syncSettingsButtons() {
-      const setActive = (selector, attr, val) => {
-        document.querySelectorAll(selector).forEach(btn => {
-          const active = btn.dataset[attr] === val;
-          btn.classList.toggle('bg-amber', active);
-          btn.classList.toggle('text-shell', active);
-          btn.classList.toggle('text-gray-300', !active);
-        });
-      };
-      setActive('.unit-dist-pill', 'unitDist', userSettings.dist);
-      setActive('.unit-elev-pill', 'unitElev', userSettings.elev);
-      setActive('.unit-temp-pill', 'unitTemp', userSettings.temp);
+      document.querySelectorAll('.unit-dist-pill').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.unitDist === userSettings.dist);
+      });
+      document.querySelectorAll('.unit-elev-pill').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.unitElev === userSettings.elev);
+      });
     }
 
     function applyUnitPreferences() {
       syncSettingsButtons();
-      updateTempLegend();
-
-      const distSlider = document.getElementById('slider-distance');
-      const distVal = document.getElementById('distance-val');
-      if (distSlider && distVal) {
-        distVal.textContent = formatDistance(distSlider.value);
-      }
-
-      if (Array.isArray(currentRotation) && currentRotation[activeLegIndex]) {
-        const f = currentRotation[activeLegIndex];
-        document.getElementById('leg-dist').textContent = formatDistance(f.distance_nm);
-        document.getElementById('orig-elev').textContent = formatElevation(f.origin_elev);
-        document.getElementById('dest-elev').textContent = formatElevation(f.dest_elev);
+      document.getElementById('distance-readout').textContent = formatDistance(sliderDistance.value);
+      updateDistanceScaleLabels();
+      if (lastFlightData) {
+        document.getElementById('leg-dist').textContent = formatDistance(lastFlightData.distance_nm);
+        document.getElementById('orig-elev').textContent = formatElevation(lastFlightData.origin_elev);
+        document.getElementById('dest-elev').textContent = formatElevation(lastFlightData.dest_elev);
       }
     }
+
+    const settingsModal = document.getElementById('settings-modal');
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      syncSettingsButtons();
+      settingsModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      settingsModal.classList.add('hidden');
+    });
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target.id === 'settings-modal') settingsModal.classList.add('hidden');
+    });
 
     document.querySelectorAll('.unit-dist-pill').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1828,66 +850,1053 @@
         applyUnitPreferences();
       });
     });
-    document.querySelectorAll('.unit-temp-pill').forEach(btn => {
+
+    // 4. FILTER PILLS, SLIDERS & PERSISTENCE
+    function updateSliderReadouts() {
+      document.getElementById('duration-readout').textContent = fmtMins(sliderDuration.value);
+      document.getElementById('distance-readout').textContent = formatDistance(sliderDistance.value);
+    }
+
+    function syncReadoutColors() {
+      const durOn = toggleDuration.checked;
+      const distOn = toggleDistance.checked;
+
+      const durEl = document.getElementById('duration-readout');
+      const distEl = document.getElementById('distance-readout');
+
+      durEl.classList.toggle('text-amber', durOn);
+      durEl.classList.toggle('text-muted', !durOn);
+
+      distEl.classList.toggle('text-amber', distOn);
+      distEl.classList.toggle('text-muted', !distOn);
+    }
+
+    function syncMultiLegRow() {
+      const rot = document.querySelector('.rot-pill.is-active')?.dataset.rot || 'single';
+      multiLegCountRow.classList.toggle('hidden', rot !== 'multi' && rot !== 'multileg');
+    }
+
+    function savePrefs() {
+      try {
+        const prefs = {
+          aircraft: [...document.querySelectorAll('.ac-pill.is-active')].map(b => b.dataset.ac),
+          categories: [...document.querySelectorAll('.cat-pill.is-active')].map(b => b.dataset.cat),
+          flightTypes: [...document.querySelectorAll('.ftype-pill.is-active')].map(b => b.dataset.ftype),
+          rotation: document.querySelector('.rot-pill.is-active')?.dataset.rot || 'single',
+          legCount: document.querySelector('.leg-count-pill.is-active')?.dataset.legs || '3',
+          durationOn: toggleDuration.checked,
+          durationVal: sliderDuration.value,
+          distanceOn: toggleDistance.checked,
+          distanceVal: sliderDistance.value,
+          airline: document.getElementById('airline-value').value,
+          origin: document.getElementById('origin-value').value,
+          originRegion: document.getElementById('origin-region').value,
+          originLabel: document.getElementById('origin-label').textContent,
+          dest: document.getElementById('dest-value').value,
+          destRegion: document.getElementById('dest-region').value,
+          destLabel: document.getElementById('dest-label').textContent,
+        };
+        localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      } catch (_) {}
+    }
+
+    function updateRouteClearButtons() {
+      const hasAirline = Boolean(document.getElementById('airline-value').value);
+      const hasOrigin = Boolean(document.getElementById('origin-value').value || document.getElementById('origin-region').value);
+      const hasDest = Boolean(document.getElementById('dest-value').value || document.getElementById('dest-region').value);
+
+      document.getElementById('btn-clear-airline').classList.toggle('hidden', !hasAirline);
+      document.getElementById('btn-clear-origin').classList.toggle('hidden', !hasOrigin);
+      document.getElementById('btn-clear-dest').classList.toggle('hidden', !hasDest);
+    }
+
+    function wireMultiPill(btn) {
       btn.addEventListener('click', () => {
-        userSettings.temp = btn.dataset.unitTemp;
-        saveSettings();
-        applyUnitPreferences();
+        btn.classList.toggle('is-active');
+        savePrefs();
+      });
+    }
+    document.querySelectorAll('.ac-pill, .cat-pill, .ftype-pill').forEach(wireMultiPill);
+
+    document.querySelectorAll('.rot-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.rot-pill').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        syncMultiLegRow();
+        savePrefs();
       });
     });
 
-    const settingsModal = document.getElementById('settings-modal');
-    document.getElementById('btn-open-settings').addEventListener('click', () => {
-      syncSettingsButtons();
-      settingsModal.classList.remove('hidden');
-      lucide.createIcons();
-    });
-    document.getElementById('btn-close-settings').addEventListener('click', () => {
-      settingsModal.classList.add('hidden');
-    });
-    settingsModal.addEventListener('click', e => {
-      if (e.target.id === 'settings-modal') settingsModal.classList.add('hidden');
+    document.querySelectorAll('.leg-count-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.leg-count-pill').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        savePrefs();
+      });
     });
 
-    // 12. Generate Real Flight (Single Leg / Out-and-Back Same Airline / Multi-Leg)
-    function formatMins(totalMins) {
-      const h = String(Math.floor(totalMins / 60)).padStart(2, '0');
-      const m = String(totalMins % 60).padStart(2, '0');
-      return `${h}h ${m}m`;
+    document.getElementById('btn-reset-aircraft').addEventListener('click', () => {
+      document.querySelectorAll('.ac-pill, .cat-pill').forEach(b => b.classList.remove('is-active'));
+      savePrefs();
+    });
+
+    // Mutually exclusive Duration vs. Distance switches
+    toggleDuration.addEventListener('change', () => {
+      const on = toggleDuration.checked;
+      sliderDuration.disabled = !on;
+      sliderDuration.classList.toggle('disabled', !on);
+      if (on) {
+        toggleDistance.checked = false;
+        sliderDistance.disabled = true;
+        sliderDistance.classList.add('disabled');
+      }
+      syncReadoutColors();
+      savePrefs();
+    });
+
+    toggleDistance.addEventListener('change', () => {
+      const on = toggleDistance.checked;
+      sliderDistance.disabled = !on;
+      sliderDistance.classList.toggle('disabled', !on);
+      if (on) {
+        toggleDuration.checked = false;
+        sliderDuration.disabled = true;
+        sliderDuration.classList.add('disabled');
+      }
+      syncReadoutColors();
+      savePrefs();
+    });
+
+    sliderDuration.addEventListener('input', () => { updateSliderReadouts(); savePrefs(); });
+    sliderDistance.addEventListener('input', () => { updateSliderReadouts(); savePrefs(); });
+
+    function loadPrefs() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        if (Array.isArray(p.aircraft)) {
+          p.aircraft.forEach(ac => {
+            const btn = document.querySelector(`.ac-pill[data-ac="${ac}"]`);
+            if (btn) btn.classList.add('is-active');
+          });
+        }
+        if (Array.isArray(p.categories)) {
+          p.categories.forEach(cat => {
+            const btn = document.querySelector(`.cat-pill[data-cat="${cat}"]`);
+            if (btn) btn.classList.add('is-active');
+          });
+        }
+        if (Array.isArray(p.flightTypes)) {
+          p.flightTypes.forEach(ft => {
+            const btn = document.querySelector(`.ftype-pill[data-ftype="${ft}"]`);
+            if (btn) btn.classList.add('is-active');
+          });
+        }
+        if (p.rotation) {
+          document.querySelectorAll('.rot-pill').forEach(b => {
+            b.classList.toggle('is-active', b.dataset.rot === p.rotation);
+          });
+        }
+        if (p.legCount) {
+          document.querySelectorAll('.leg-count-pill').forEach(b => {
+            b.classList.toggle('is-active', b.dataset.legs === String(p.legCount));
+          });
+        }
+        if (p.durationVal) sliderDuration.value = p.durationVal;
+        if (p.distanceVal) sliderDistance.value = p.distanceVal;
+
+        toggleDuration.checked = Boolean(p.durationOn);
+        sliderDuration.disabled = !toggleDuration.checked;
+        sliderDuration.classList.toggle('disabled', !toggleDuration.checked);
+
+        toggleDistance.checked = !toggleDuration.checked && Boolean(p.distanceOn);
+        sliderDistance.disabled = !toggleDistance.checked;
+        sliderDistance.classList.toggle('disabled', !toggleDistance.checked);
+
+        if (p.airline) {
+  p.airline.split(',').map(c => c.trim().toUpperCase()).filter(Boolean).forEach(c => appliedAirlines.add(c));
+  syncAirlineUI();
+}
+        if (p.origin || p.originRegion) {
+          document.getElementById('origin-value').value = p.origin || '';
+          document.getElementById('origin-region').value = p.originRegion || '';
+          document.getElementById('origin-label').textContent = p.originLabel || p.origin || p.originRegion;
+        }
+        if (p.dest || p.destRegion) {
+          document.getElementById('dest-value').value = p.dest || '';
+          document.getElementById('dest-region').value = p.destRegion || '';
+          document.getElementById('dest-label').textContent = p.destLabel || p.dest || p.destRegion;
+        }
+      } catch (_) {}
+
+      syncMultiLegRow();
+      updateSliderReadouts();
+      syncReadoutColors();
+      updateRouteClearButtons();
+    }
+
+    function clearAllFilters() {
+      document.querySelectorAll('.ac-pill, .cat-pill, .ftype-pill').forEach(b => b.classList.remove('is-active'));
+      document.querySelectorAll('.rot-pill').forEach(b => b.classList.toggle('is-active', b.dataset.rot === 'single'));
+      document.querySelectorAll('.leg-count-pill').forEach(b => b.classList.toggle('is-active', b.dataset.legs === '3'));
+      syncMultiLegRow();
+
+      toggleDuration.checked = false;
+      toggleDistance.checked = false;
+      sliderDuration.disabled = true;
+      sliderDistance.disabled = true;
+      sliderDuration.classList.add('disabled');
+      sliderDistance.classList.add('disabled');
+      syncReadoutColors();
+
+      
+      appliedAirlines.clear();
+draftAirlines.clear();
+syncAirlineUI();
+      document.getElementById('origin-value').value = '';
+      document.getElementById('origin-region').value = '';
+      document.getElementById('origin-label').textContent = 'Any Departure';
+      document.getElementById('dest-value').value = '';
+      document.getElementById('dest-region').value = '';
+      document.getElementById('dest-label').textContent = 'Any Destination';
+      document.getElementById('dead-end-box').classList.add('hidden');
+
+      updateRouteClearButtons();
+      savePrefs();
+    }
+    document.getElementById('btn-clear-all').addEventListener('click', clearAllFilters);
+
+    // 5. ROUTE SWAP & CLEAR BUTTONS
+    document.getElementById('btn-swap-route').addEventListener('click', () => {
+      const oVal = document.getElementById('origin-value');
+      const dVal = document.getElementById('dest-value');
+      const oReg = document.getElementById('origin-region');
+      const dReg = document.getElementById('dest-region');
+      const oLbl = document.getElementById('origin-label');
+      const dLbl = document.getElementById('dest-label');
+
+      [oVal.value, dVal.value] = [dVal.value, oVal.value];
+      [oReg.value, dReg.value] = [dReg.value, oReg.value];
+
+      const origText = oLbl.textContent;
+      const destText = dLbl.textContent;
+      oLbl.textContent = destText === 'Any Destination' ? 'Any Departure' : destText;
+      dLbl.textContent = origText === 'Any Departure' ? 'Any Destination' : origText;
+
+      updateRouteClearButtons();
+      savePrefs();
+    });
+
+    document.getElementById('btn-clear-airline').addEventListener('click', () => {
+      appliedAirlines.clear();
+    draftAirlines.clear();
+    syncAirlineUI();
+
+      savePrefs();
+    });
+    document.getElementById('btn-clear-origin').addEventListener('click', () => {
+      document.getElementById('origin-value').value = '';
+      document.getElementById('origin-region').value = '';
+      document.getElementById('origin-label').textContent = 'Any Departure';
+      updateRouteClearButtons();
+      savePrefs();
+    });
+    document.getElementById('btn-clear-dest').addEventListener('click', () => {
+      document.getElementById('dest-value').value = '';
+      document.getElementById('dest-region').value = '';
+      document.getElementById('dest-label').textContent = 'Any Destination';
+      updateRouteClearButtons();
+      savePrefs();
+    });
+
+    // 6. INITIALIZE LEAFLET MAP, BASEMAPS & ZOOM-GATED LABELS
+    const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([30.0, 10.0], 3);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const tileLayers = {
+      dark: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        className: 'dark-radar-tiles',
+        maxZoom: 16,
+      }),
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+      }),
+      sec: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+      }),
+    };
+    let activeBaseLayer = tileLayers.dark.addTo(map);
+
+    // Clean city/country labels (only shown when zoomed in on Dark basemap)
+    const darkLabelsLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 16,
+        opacity: 0.85,
+        pane: 'overlayPane',
+      }
+    );
+    const LABEL_MIN_ZOOM = 6;
+
+    function syncDarkLabels() {
+      const isDark = activeBaseLayer === tileLayers.dark;
+      const shouldShow = isDark && map.getZoom() >= LABEL_MIN_ZOOM;
+
+      if (shouldShow && !map.hasLayer(darkLabelsLayer)) {
+        darkLabelsLayer.addTo(map);
+      } else if (!shouldShow && map.hasLayer(darkLabelsLayer)) {
+        map.removeLayer(darkLabelsLayer);
+      }
+    }
+    map.on('zoomend', syncDarkLabels);
+    syncDarkLabels();
+
+    // Solar Line
+    const solarTerminator = L.terminator({
+      fillColor: '#06090D',
+      fillOpacity: 0.35,
+      color: '#F2B134',
+      weight: 1,
+      opacity: 0.55,
+    }).addTo(map);
+
+    document.getElementById('toggle-solar').addEventListener('change', (e) => {
+      e.target.checked ? solarTerminator.addTo(map) : map.removeLayer(solarTerminator);
+    });
+
+    // Weather Radar (RainViewer, capped at native zoom 7 to avoid placeholder tiles)
+    let weatherLayer = null;
+    document.getElementById('toggle-weather-radar').addEventListener('change', async (e) => {
+      if (!e.target.checked) {
+        if (weatherLayer) { map.removeLayer(weatherLayer); weatherLayer = null; }
+        return;
+      }
+      try {
+        const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        if (!res.ok) return;
+        const d = await res.json();
+        const latest = d.radar?.past?.[d.radar.past.length - 1];
+        if (latest && d.host) {
+          weatherLayer = L.tileLayer(`${d.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+            opacity: 0.55,
+            maxNativeZoom: 7,
+            maxZoom: 18,
+          }).addTo(map);
+        }
+      } catch (_) {}
+    });
+
+    // Layers Popover Toggle
+    const layersPopover = document.getElementById('layers-popover');
+    document.getElementById('btn-toggle-layers').addEventListener('click', (e) => {
+      e.stopPropagation();
+      layersPopover.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!layersPopover.contains(e.target) && e.target.id !== 'btn-toggle-layers') {
+        layersPopover.classList.add('hidden');
+      }
+    });
+
+    document.querySelectorAll('.style-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.style-pill').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        map.removeLayer(activeBaseLayer);
+        activeBaseLayer = tileLayers[btn.dataset.mapstyle].addTo(map);
+        activeBaseLayer.bringToBack();
+        syncDarkLabels();
+      });
+    });
+
+    // 7. LIVE NETWORK TRAFFIC & FIR SECTORS
+    const trafficLayer = L.layerGroup().addTo(map);
+    const firLayer = L.layerGroup().addTo(map);
+    let activeFeed = 'off';
+    let lastNetworkData = { pilots: [], controllers: [] };
+    let firGeoJson = null;
+
+    function createPlaneIcon(hdg) {
+      const deg = Number(hdg) || 0;
+      return L.divIcon({
+        className: 'ac-marker-icon',
+        html: `<svg width="14" height="14" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter: drop-shadow(0 0 2px #000);">
+                 <path fill="#F2B134" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+               </svg>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+      });
+    }
+
+    function renderTraffic() {
+      trafficLayer.clearLayers();
+      if (activeFeed === 'off' || !document.getElementById('toggle-traffic').checked) return;
+      const bounds = map.getBounds();
+      let rendered = 0;
+
+      for (const p of (lastNetworkData.pilots || [])) {
+        if (rendered >= 350) break;
+        const lat = Number(p.lat ?? p.latitude);
+        const lon = Number(p.lon ?? p.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        if (!bounds.contains([lat, lon])) continue;
+
+        L.marker([lat, lon], { icon: createPlaneIcon(p.hdg ?? p.heading) })
+          .bindPopup(`
+            <div class="space-y-0.5">
+              <div class="text-amber font-bold">${p.callsign || 'FLT'}</div>
+              <div>Type: ${p.aircraft || 'N/A'}</div>
+              <div>Route: ${p.dep || '?'} → ${p.arr || '?'}</div>
+              <div>Alt: FL${String(Math.round((p.alt || p.altitude || 0) / 100)).padStart(3, '0')} | GS: ${p.gs || p.groundspeed || 0} kt</div>
+            </div>
+          `)
+          .addTo(trafficLayer);
+        rendered++;
+      }
+    }
+
+    async function loadFirBoundaries() {
+      if (firGeoJson) return;
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/vatsimnetwork/vatspy-data-project/master/Boundaries.geojson');
+        if (res.ok) firGeoJson = await res.json();
+      } catch (_) {}
+    }
+
+    async function renderFirs() {
+      firLayer.clearLayers();
+      if (activeFeed === 'off' || !document.getElementById('toggle-fir').checked) return;
+      await loadFirBoundaries();
+      if (!firGeoJson) return;
+
+      const activePrefixes = new Map();
+      (lastNetworkData.controllers || [])
+        .filter(c => (c.facility ?? 0) >= 5)
+        .forEach(c => {
+          const prefix = (c.callsign || '').split('_')[0].toUpperCase();
+          if (prefix && !activePrefixes.has(prefix)) activePrefixes.set(prefix, c);
+        });
+
+      L.geoJSON(firGeoJson, {
+        filter: feat => activePrefixes.has((feat.properties?.id || '').toUpperCase()),
+        style: () => ({
+          color: '#10B981',
+          weight: 1.5,
+          dashArray: '4, 4',
+          fillColor: '#10B981',
+          fillOpacity: 0.12,
+        }),
+        onEachFeature: (feat, layer) => {
+          const c = activePrefixes.get((feat.properties?.id || '').toUpperCase());
+          if (c) layer.bindPopup(`<div class="text-emerald-400 font-bold">${c.callsign}</div><div>Freq: ${c.frequency || '—'} MHz</div>`);
+        },
+      }).addTo(firLayer);
+    }
+
+    async function fetchNetworkFeed() {
+      const requestedFeed = activeFeed;
+      const statusText = document.getElementById('net-status-text');
+      const statusDot = document.getElementById('net-status-dot');
+      const overlayBadge = document.getElementById('overlay-badge');
+
+      const setStatus = (label, isLive) => {
+        overlayBadge.textContent = label;
+        overlayBadge.className = isLive
+          ? 'text-[9px] font-mono px-1.5 py-0.5 rounded-[3px] border border-emerald-500/50 text-emerald-400'
+          : 'text-[9px] font-mono px-1.5 py-0.5 rounded-[3px] border border-border text-muted';
+        statusDot.className = isLive
+          ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse'
+          : 'w-1.5 h-1.5 rounded-full bg-muted';
+      };
+
+      if (requestedFeed === 'off') {
+        lastNetworkData = { pilots: [], controllers: [] };
+        statusText.textContent = 'NETWORK: OFF';
+        setStatus('OFF', false);
+        trafficLayer.clearLayers();
+        firLayer.clearLayers();
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/network/${requestedFeed}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (requestedFeed !== activeFeed) return;
+
+        lastNetworkData = data;
+        const pilots = (data.total_pilots ?? (data.pilots?.length || 0)).toLocaleString();
+        const atc = data.total_controllers ?? (data.controllers?.length || 0);
+        statusText.textContent = `${requestedFeed.toUpperCase()}: ${pilots} Pilots / ${atc} ATC`;
+        setStatus('LIVE', true);
+        renderTraffic();
+        renderFirs();
+      } catch (_) {
+        if (requestedFeed !== activeFeed) return;
+        statusText.textContent = `${requestedFeed.toUpperCase()}: Offline`;
+        setStatus('OFFLINE', false);
+        trafficLayer.clearLayers();
+        firLayer.clearLayers();
+      }
+    }
+
+    document.querySelectorAll('.feed-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.feed-pill').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        activeFeed = btn.dataset.feed;
+        fetchNetworkFeed();
+      });
+    });
+
+    map.on('moveend', renderTraffic);
+    document.getElementById('toggle-traffic').addEventListener('change', renderTraffic);
+    document.getElementById('toggle-fir').addEventListener('change', renderFirs);
+    setInterval(fetchNetworkFeed, 30000);
+
+    // 8. MODALS (AIRCRAFT FLEET, AIRPORTS, AIRLINE)
+    let onlineFleet = [];
+    async function loadOnlineFleetCatalog() {
+      try {
+        const res = await fetch(`${API_BASE}/api/aircraft`);
+        if (res.ok) onlineFleet = await res.json();
+      } catch (_) {}
+    }
+
+    function renderFleetList(query = '') {
+      const q = query.trim().toLowerCase();
+      const filtered = onlineFleet.filter(a =>
+        !q || (a.icao || '').toLowerCase().includes(q) || (a.name || '').toLowerCase().includes(q) || (a.group || '').toLowerCase().includes(q)
+      );
+      document.getElementById('fleet-list').innerHTML = filtered.slice(0, 100).map(a => `
+        <button type="button" data-select-ac="${a.icao}" class="text-left bg-shell border border-border hover:border-amber rounded-[4px] p-2.5 transition cursor-pointer">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-amber">${a.icao}</span>
+            <span class="text-[9px] text-muted">${a.group || ''}</span>
+          </div>
+          <div class="text-text truncate mt-0.5">${a.name}</div>
+        </button>
+      `).join('') || '<div class="col-span-2 text-center text-muted py-6">No matching aircraft found.</div>';
+
+      document.querySelectorAll('[data-select-ac]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const icao = btn.dataset.selectAc;
+          const grid = document.getElementById('ac-pill-grid');
+          if (!grid.querySelector(`[data-ac="${icao}"]`)) {
+            const newBtn = document.createElement('button');
+            newBtn.type = 'button';
+            newBtn.dataset.ac = icao;
+            newBtn.className = 'ac-pill ui-btn is-active';
+            newBtn.textContent = icao;
+            wireMultiPill(newBtn);
+            grid.appendChild(newBtn);
+          } else {
+            grid.querySelector(`[data-ac="${icao}"]`).classList.add('is-active');
+          }
+          savePrefs();
+          document.getElementById('fleet-modal').classList.add('hidden');
+        });
+      });
+    }
+
+    document.getElementById('btn-open-fleet').addEventListener('click', async () => {
+      document.getElementById('fleet-modal').classList.remove('hidden');
+      if (!onlineFleet.length) await loadOnlineFleetCatalog();
+      renderFleetList();
+    });
+    document.getElementById('btn-close-fleet').addEventListener('click', () => {
+      document.getElementById('fleet-modal').classList.add('hidden');
+    });
+    document.getElementById('fleet-search').addEventListener('input', e => renderFleetList(e.target.value));
+
+    // Airport search modal
+    let airportCatalog = [];
+    let airportModalTarget = 'origin';
+
+    async function loadAirports() {
+      try {
+        const res = await fetch(`${API_BASE}/api/airports`);
+        if (res.ok) airportCatalog = await res.json();
+      } catch (_) {}
+    }
+
+    function renderAirportList(query = '') {
+      const q = query.trim().toLowerCase();
+      const filtered = airportCatalog.filter(a =>
+        !q || (a.icao || '').toLowerCase().includes(q) || (a.city || '').toLowerCase().includes(q) || (a.name || '').toLowerCase().includes(q)
+      ).slice(0, 120);
+
+      document.getElementById('airport-list').innerHTML = filtered.map(a => `
+        <button type="button" data-pick-ap="${a.icao}" data-pick-city="${(a.city || a.name || '').replace(/"/g, '&quot;')}"
+          class="w-full text-left bg-shell border border-border hover:border-amber rounded-[4px] px-3 py-2 flex items-center justify-between transition cursor-pointer">
+          <div class="truncate">
+            <span class="font-mono font-bold text-amber mr-2">${a.icao}</span>
+            <span class="text-text">${a.name || a.city || ''}</span>
+          </div>
+          <span class="text-[10px] text-muted shrink-0 ml-2">${a.city || ''}</span>
+        </button>
+      `).join('') || '<div class="text-center text-muted py-6">No matching airports found.</div>';
+
+      document.querySelectorAll('[data-pick-ap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const icao = btn.dataset.pickAp;
+          const city = btn.dataset.pickCity;
+          const isOrig = airportModalTarget === 'origin';
+          document.getElementById(isOrig ? 'origin-value' : 'dest-value').value = icao;
+          document.getElementById(isOrig ? 'origin-region' : 'dest-region').value = '';
+          document.getElementById(isOrig ? 'origin-label' : 'dest-label').textContent = `${icao} — ${city}`;
+          updateRouteClearButtons();
+          savePrefs();
+          document.getElementById('airport-modal').classList.add('hidden');
+        });
+      });
+    }
+
+    function openAirportModal(target) {
+      airportModalTarget = target;
+      document.getElementById('airport-modal-title').textContent = target === 'origin' ? 'Select Departure' : 'Select Destination';
+      document.getElementById('airport-search').value = '';
+      document.getElementById('airport-modal').classList.remove('hidden');
+      if (!airportCatalog.length) {
+        loadAirports().then(() => renderAirportList());
+      } else {
+        renderAirportList();
+      }
+    }
+
+    document.getElementById('btn-open-origin').addEventListener('click', () => openAirportModal('origin'));
+    document.getElementById('btn-open-dest').addEventListener('click', () => openAirportModal('dest'));
+    document.getElementById('btn-close-airport').addEventListener('click', () => {
+      document.getElementById('airport-modal').classList.add('hidden');
+    });
+    document.getElementById('airport-search').addEventListener('input', e => renderAirportList(e.target.value));
+
+    document.querySelectorAll('.region-pick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const reg = btn.dataset.region;
+        const isOrig = airportModalTarget === 'origin';
+        document.getElementById(isOrig ? 'origin-value' : 'dest-value').value = '';
+        document.getElementById(isOrig ? 'origin-region' : 'dest-region').value = reg;
+        document.getElementById(isOrig ? 'origin-label' : 'dest-label').textContent = `Region: ${reg}`;
+        updateRouteClearButtons();
+        savePrefs();
+        document.getElementById('airport-modal').classList.add('hidden');
+      });
+    });
+
+    // Airline modal (multi-select with suggestions listed under search bar)
+    let airlineCatalog = [];
+    const appliedAirlines = new Set();
+    const draftAirlines = new Set();
+
+    async function loadAirlines() {
+      try {
+        const res = await fetch(`${API_BASE}/api/airlines`);
+        if (res.ok) airlineCatalog = await res.json();
+      } catch (_) {}
+    }
+
+    function syncAirlineUI() {
+      const list = Array.from(appliedAirlines);
+      const hidden = document.getElementById('airline-value');
+      const label = document.getElementById('airline-label');
+      const container = document.getElementById('selected-airlines-list');
+
+      hidden.value = list.join(',');
+      updateRouteClearButtons();
+
+      if (list.length === 0) {
+        label.textContent = 'Any Airline';
+        container.innerHTML = '';
+        container.classList.add('hidden');
+        return;
+      }
+
+      label.textContent = list.length === 1
+        ? '1 airline selected'
+        : `${list.length} airlines selected`;
+
+      container.innerHTML = '';
+      list.forEach(code => {
+        const match = airlineCatalog.find(a => (a.icao || '').toUpperCase() === code);
+        const name = match ? match.name : '';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-shell border border-border rounded-[4px] px-2.5 py-1.5 text-[11px]';
+        row.innerHTML = `
+          <div class="truncate min-w-0">
+            <span class="font-mono font-bold text-amber">${code}</span>
+            ${name ? `<span class="text-text ml-1.5">${name}</span>` : ''}
+          </div>
+          <button type="button" data-remove-airline="${code}" title="Remove ${code}"
+            class="text-muted hover:text-amber transition shrink-0 cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+
+        row.querySelector('[data-remove-airline]').addEventListener('click', () => {
+          appliedAirlines.delete(code);
+          draftAirlines.delete(code);
+          syncAirlineUI();
+          savePrefs();
+        });
+
+        container.appendChild(row);
+      });
+
+      container.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderAirlineList(query = '') {
+      const q = query.trim().toLowerCase();
+      const listEl = document.getElementById('airline-list');
+
+      const filtered = airlineCatalog
+        .filter(a => {
+          const icao = (a.icao || '').toLowerCase();
+          const name = (a.name || '').toLowerCase();
+          const callsign = (a.callsign || '').toLowerCase();
+          return !q || icao.includes(q) || name.includes(q) || callsign.includes(q);
+        })
+        .sort((a, b) => {
+          const aSel = draftAirlines.has((a.icao || '').toUpperCase()) ? 0 : 1;
+          const bSel = draftAirlines.has((b.icao || '').toUpperCase()) ? 0 : 1;
+          return aSel - bSel;
+        })
+        .slice(0, 100);
+
+      document.getElementById('airline-selected-count').textContent =
+        `${draftAirlines.size} selected`;
+
+      if (!airlineCatalog.length) {
+        listEl.innerHTML = '<div class="text-center text-muted py-6">Airline catalog not loaded. Type an ICAO code and click Apply.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(a => {
+        const icao = (a.icao || '').toUpperCase();
+        const name = a.name || icao;
+        const checked = draftAirlines.has(icao);
+        return `
+          <button type="button" data-toggle-airline="${icao}"
+            class="w-full text-left border rounded-[4px] px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer ${
+              checked ? 'bg-panel border-amber' : 'bg-shell border-border hover:border-amber/60'
+            }">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-[3px] flex items-center justify-center shrink-0 border ${
+                checked ? 'bg-amber border-amber text-shell' : 'bg-shell border-border'
+              }">${checked ? '<svg class="w-2.5 h-2.5 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}</span>
+              <div class="truncate">
+                <span class="font-mono font-bold text-amber mr-1.5">${icao}</span>
+                <span class="text-text">${name}</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-mono text-muted shrink-0">${a.callsign || ''}</span>
+          </button>
+        `;
+      }).join('') || '<div class="text-center text-muted py-6">No matching airlines found.</div>';
+
+      document.querySelectorAll('[data-toggle-airline]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.dataset.toggleAirline;
+          draftAirlines.has(code) ? draftAirlines.delete(code) : draftAirlines.add(code);
+          renderAirlineList(document.getElementById('airline-input').value);
+        });
+      });
+    }
+
+    const airlineModal = document.getElementById('airline-modal');
+    document.getElementById('btn-open-airline').addEventListener('click', async () => {
+      draftAirlines.clear();
+      appliedAirlines.forEach(code => draftAirlines.add(code));
+      document.getElementById('airline-input').value = '';
+      airlineModal.classList.remove('hidden');
+      if (!airlineCatalog.length) await loadAirlines();
+      renderAirlineList('');
+      setTimeout(() => document.getElementById('airline-input').focus(), 50);
+    });
+    document.getElementById('btn-close-airline').addEventListener('click', () => airlineModal.classList.add('hidden'));
+    document.getElementById('airline-input').addEventListener('input', e => renderAirlineList(e.target.value));
+    document.getElementById('btn-airline-any').addEventListener('click', () => {
+      draftAirlines.clear();
+      renderAirlineList(document.getElementById('airline-input').value);
+    });
+    document.getElementById('btn-airline-apply').addEventListener('click', () => {
+      const typed = document.getElementById('airline-input').value.trim().toUpperCase();
+      if (draftAirlines.size === 0 && typed.length >= 2 && typed.length <= 4) {
+        draftAirlines.add(typed);
+      }
+      appliedAirlines.clear();
+      draftAirlines.forEach(code => appliedAirlines.add(code));
+      syncAirlineUI();
+      savePrefs();
+      airlineModal.classList.add('hidden');
+    });
+
+    // Close modals on backdrop click
+    ['fleet-modal', 'airport-modal', 'airline-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) e.target.classList.add('hidden');
+      });
+    });
+
+    // 9. GREAT-CIRCLE ROUTE & ROTATION DRAWING
+    const routeLayer = L.layerGroup().addTo(map);
+
+    function greatCirclePoints(lat1, lon1, lat2, lon2) {
+      const pts = [];
+      const toRad = d => d * Math.PI / 180;
+      const toDeg = r => r * 180 / Math.PI;
+      const φ1 = toRad(lat1), λ1 = toRad(lon1), φ2 = toRad(lat2), λ2 = toRad(lon2);
+      const d = 2 * Math.asin(Math.min(1, Math.sqrt(
+        Math.sin((φ2 - φ1) / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin((λ2 - λ1) / 2) ** 2
+      )));
+
+      if (d > 0.0001) {
+        const steps = 60;
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const A = Math.sin((1 - f) * d) / Math.sin(d);
+          const B = Math.sin(f * d) / Math.sin(d);
+          const x = A * Math.cos(φ1) * Math.cos(λ1) + B * Math.cos(φ2) * Math.cos(λ2);
+          const y = A * Math.cos(φ1) * Math.sin(λ1) + B * Math.cos(φ2) * Math.sin(λ2);
+          const z = A * Math.sin(φ1) + B * Math.sin(φ2);
+          pts.push([toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))), toDeg(Math.atan2(y, x))]);
+        }
+      } else {
+        pts.push([lat1, lon1], [lat2, lon2]);
+      }
+      return pts;
+    }
+
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const toRad = d => d * Math.PI / 180;
+      const toDeg = r => r * 180 / Math.PI;
+      const φ1 = toRad(lat1), φ2 = toRad(lat2), Δλ = toRad(lon2 - lon1);
+      const y = Math.sin(Δλ) * Math.cos(φ2);
+      const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function drawRotation(legs, activeIdx = 0) {
+      routeLayer.clearLayers();
+      if (!Array.isArray(legs) || legs.length === 0) return;
+
+      const allCoords = [];
+      const seenPins = new Set();
+
+      legs.forEach((leg, i) => {
+        if (leg.origin_lat == null || leg.origin_lon == null || leg.dest_lat == null || leg.dest_lon == null) return;
+        const isActive = i === activeIdx;
+        const isDone = dispatchedLegs.has(i);
+        const pts = greatCirclePoints(leg.origin_lat, leg.origin_lon, leg.dest_lat, leg.dest_lon);
+        allCoords.push([leg.origin_lat, leg.origin_lon], [leg.dest_lat, leg.dest_lon]);
+
+        // Keep inactive legs thinner than active, but clearly visible
+        L.polyline(pts, {
+          color: isDone ? '#10B981' : (isActive ? '#F2B134' : '#C7A258'),
+          weight: isActive ? 3 : 2,
+          opacity: isActive ? 1 : 0.78,
+          dashArray: isActive ? '7, 6' : (isDone ? null : '5, 6'),
+        }).addTo(routeLayer);
+
+        // Midpoint directional arrow + leg number badge
+        if (legs.length > 1 && pts.length > 2) {
+          const midIdx = Math.floor(pts.length / 2);
+          const mid = pts[midIdx];
+          const prev = pts[Math.max(0, midIdx - 1)];
+          const next = pts[Math.min(pts.length - 1, midIdx + 1)];
+          const brg = bearingDeg(prev[0], prev[1], next[0], next[1]);
+          const stateClass = isDone ? 'is-done' : (isActive ? 'is-active' : '');
+
+          L.marker(mid, {
+            interactive: true,
+            zIndexOffset: isActive ? 600 : 200,
+            icon: L.divIcon({
+              className: 'leg-dir-marker',
+              html: `<div class="leg-dir-badge ${stateClass}">
+                       <span>${isDone ? '✓' : (i + 1)}</span>
+                       <svg width="8" height="8" viewBox="0 0 12 12" style="transform: rotate(${brg}deg);">
+                         <path d="M6 1 L10 10 L6 7.5 L2 10 Z" fill="currentColor"/>
+                       </svg>
+                     </div>`,
+              iconSize: [28, 16],
+              iconAnchor: [14, 8],
+            }),
+          })
+          .bindTooltip(`Leg ${i + 1}: ${leg.origin_icao} → ${leg.dest_icao}`, { direction: 'top' })
+          .on('click', () => {
+            activeLegIndex = i;
+            renderLegTabs();
+            renderTimeline();
+            displayLeg(currentRotation[i]);
+            drawRotation(currentRotation, i);
+          })
+          .addTo(routeLayer);
+        }
+
+        if (!seenPins.has(leg.origin_icao)) {
+          seenPins.add(leg.origin_icao);
+          L.circleMarker([leg.origin_lat, leg.origin_lon], {
+            radius: 6,
+            color: '#F2B134',
+            fillColor: '#0F1419',
+            fillOpacity: 1,
+            weight: 2,
+          }).bindTooltip(leg.origin_icao, { permanent: true, direction: 'top', className: 'fir-tooltip' }).addTo(routeLayer);
+        }
+
+        if (!seenPins.has(leg.dest_icao)) {
+          seenPins.add(leg.dest_icao);
+          L.circleMarker([leg.dest_lat, leg.dest_lon], {
+            radius: 6,
+            color: isActive ? '#E6EAF0' : '#9AA5B1',
+            fillColor: '#F2B134',
+            fillOpacity: 1,
+            weight: 2,
+          }).bindTooltip(leg.dest_icao, { permanent: true, direction: 'top', className: 'fir-tooltip' }).addTo(routeLayer);
+        }
+      });
+
+      if (allCoords.length > 0) {
+        map.flyToBounds(L.latLngBounds(allCoords), {
+          paddingTopLeft: [40, 40],
+          paddingBottomRight: [40, 210],
+          duration: 0.7,
+        });
+      }
+    }
+
+    // 10. FLIGHT CATEGORY & DEAD-END HELPERS
+    function applyFlightCatBadge(el, cat) {
+      const c = (cat || '').toUpperCase();
+      el.textContent = c || '—';
+      el.className = 'px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold border ';
+      if (c === 'VFR') el.className += 'border-emerald-500/50 text-emerald-400';
+      else if (c === 'MVFR') el.className += 'border-sky-400/50 text-sky-300';
+      else if (c === 'IFR') el.className += 'border-amber/60 text-amber';
+      else if (c === 'LIFR') el.className += 'border-rose-500/60 text-rose-400';
+      else el.className += 'border-border text-muted';
+    }
+
+    function showDeadEnd(filters, msg = 'No real-world route matched these filters.') {
+      const box = document.getElementById('dead-end-box');
+      const actions = document.getElementById('dead-end-actions');
+      document.getElementById('dead-end-msg').textContent = msg;
+      actions.innerHTML = '';
+
+      const addFix = (label, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ui-btn h-7 text-[10px]';
+        b.textContent = label;
+        b.addEventListener('click', () => { fn(); rollFlight(); });
+        actions.appendChild(b);
+      };
+
+      if (filters?.airline) addFix('Any Airline', () => document.getElementById('btn-clear-airline').click());
+      if (filters?.durationOn || filters?.distanceOn) {
+        addFix('Remove Time/Dist', () => {
+          toggleDuration.checked = false;
+          toggleDistance.checked = false;
+          sliderDuration.disabled = true;
+          sliderDistance.disabled = true;
+          sliderDuration.classList.add('disabled');
+          sliderDistance.classList.add('disabled');
+          syncReadoutColors();
+        });
+      }
+      addFix('Clear All', clearAllFilters);
+      box.classList.remove('hidden');
+    }
+
+    // 11. GENERATE / REROLL FLIGHT (Single Leg / Out-and-Back / Multi-Leg 2–5)
+    let currentCallsign = '';
+    let currentRotation = [];
+    let activeLegIndex = 0;
+    const TURNAROUND_MINS = 40;
+    const dispatchedLegs = new Set();
+
+    function fmtShortMins(mins) {
+      const n = Number(mins) || 0;
+      const h = Math.floor(n / 60);
+      const m = n % 60;
+      if (h === 0) return `${m}m`;
+      return `${h}h${String(m).padStart(2, '0')}`;
+    }
+
+    function renderTimeline() {
+      const el = document.getElementById('rotation-timeline');
+      if (!el) return;
+      if (currentRotation.length <= 1) {
+        el.innerHTML = '';
+        el.classList.add('hidden');
+        return;
+      }
+
+      const parts = [];
+      currentRotation.forEach((leg, i) => {
+        const isActive = i === activeLegIndex;
+        const isDone = dispatchedLegs.has(i);
+        const legClass = isDone
+          ? 'text-emerald-400 font-semibold'
+          : (isActive ? 'text-amber font-bold' : 'text-text');
+
+        if (i === 0) {
+          parts.push(`<span class="text-text font-semibold">${leg.origin_icao}</span>`);
+        }
+        parts.push(`<span class="text-muted">→</span>`);
+        parts.push(`<span class="${legClass}">${fmtShortMins(leg.block_minutes)}</span>`);
+        parts.push(`<span class="text-muted">→</span>`);
+        parts.push(`<span class="${isActive || isDone ? 'text-text font-semibold' : 'text-text'}">${leg.dest_icao}</span>`);
+
+        if (i < currentRotation.length - 1) {
+          parts.push(`<span class="text-border">·</span>`);
+          parts.push(`<span class="text-muted">${TURNAROUND_MINS}m turn</span>`);
+        }
+      });
+
+      el.innerHTML = parts.join(' ');
+      el.classList.remove('hidden');
+    }
+
+    function getAirlinePrefix(flight) {
+      return (flight?.airline_icao || flight?.callsign || '')
+        .replace(/[^A-Za-z]/g, '')
+        .slice(0, 3)
+        .toUpperCase();
     }
 
     function buildReturnLeg(leg1) {
-      const nextNum = (() => {
-        const digits = (leg1.callsign || '').replace(/[^0-9]/g, '');
-        const prefix = (leg1.callsign || '').replace(/[0-9]/g, '');
-        const n = parseInt(digits, 10);
-        return Number.isFinite(n) ? `${prefix}${n + 1}` : leg1.callsign;
-      })();
-      const baseTel = (leg1.telephony_base || (leg1.telephony || '').replace(/\s+\d+$/, '')).trim();
-      const nextDigits = nextNum.replace(/[^0-9]/g, '');
+      const prefix = getAirlinePrefix(leg1);
+      const digits = (leg1.callsign || '').replace(/\D+/g, '');
+      const num = parseInt(digits, 10);
+      const nextCallsign = Number.isFinite(num) ? `${prefix}${num + 1}` : leg1.callsign;
+      const baseTel = (leg1.telephony || '').replace(/\s+\d+$/, '').trim();
+      const nextTel = Number.isFinite(num) && baseTel ? `${baseTel} ${num + 1}` : leg1.telephony;
 
       return {
         ...leg1,
-        callsign: nextNum,
-        telephony: `${baseTel} ${nextDigits}`.trim(),
+        callsign: nextCallsign,
+        telephony: nextTel,
         origin_icao: leg1.dest_icao,
         origin_name: leg1.dest_name,
         origin_city: leg1.dest_city,
-        origin_region: leg1.dest_region,
         origin_lat: leg1.dest_lat,
         origin_lon: leg1.dest_lon,
         origin_elev: leg1.dest_elev,
         origin_rwy: leg1.dest_rwy,
         origin_metar: leg1.dest_metar,
+        origin_flight_category: leg1.dest_flight_category,
         dest_icao: leg1.origin_icao,
         dest_name: leg1.origin_name,
         dest_city: leg1.origin_city,
-        dest_region: leg1.origin_region,
         dest_lat: leg1.origin_lat,
         dest_lon: leg1.origin_lon,
         dest_elev: leg1.origin_elev,
         dest_rwy: leg1.origin_rwy,
-        dest_metar: leg1.origin_metar
+        dest_metar: leg1.origin_metar,
+        dest_flight_category: leg1.origin_flight_category,
       };
     }
 
@@ -1897,15 +1906,28 @@
 
       currentRotation.forEach((leg, i) => {
         const isActive = i === activeLegIndex;
+        const isDone = dispatchedLegs.has(i);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = isActive
-          ? 'bg-amber text-shell font-bold px-2.5 py-0.5 rounded text-[11px] transition'
-          : 'bg-card border border-border text-gray-200 hover:border-amber font-bold px-2.5 py-0.5 rounded text-[11px] transition';
-        btn.textContent = `LEG ${i + 1}: ${leg.origin_icao} ➔ ${leg.dest_icao}`;
+
+        if (isActive) {
+          btn.className = 'bg-amber text-shell font-bold px-2 py-0.5 rounded-[4px] text-[11px] cursor-pointer transition inline-flex items-center gap-1';
+        } else if (isDone) {
+          btn.className = 'bg-shell border border-emerald-500/60 text-emerald-400 font-semibold px-2 py-0.5 rounded-[4px] text-[11px] cursor-pointer transition inline-flex items-center gap-1';
+        } else {
+          btn.className = 'bg-shell border border-border text-text hover:border-amber font-semibold px-2 py-0.5 rounded-[4px] text-[11px] cursor-pointer transition inline-flex items-center gap-1';
+        }
+
+        const label = currentRotation.length === 1
+          ? `${leg.origin_icao} → ${leg.dest_icao}`
+          : `LEG ${i + 1}: ${leg.origin_icao} → ${leg.dest_icao}`;
+
+        btn.innerHTML = isDone ? `<span>✓</span><span>${label}</span>` : `<span>${label}</span>`;
+
         btn.addEventListener('click', () => {
           activeLegIndex = i;
           renderLegTabs();
+          renderTimeline();
           displayLeg(currentRotation[i]);
           drawRotation(currentRotation, i);
         });
@@ -1914,191 +1936,307 @@
     }
 
     function displayLeg(f) {
-      const csBadge = document.getElementById('callsign-badge');
-      csBadge.className = 'border border-amber text-amber font-bold px-3 py-1 rounded text-sm flex items-center gap-1.5';
-      csBadge.innerHTML = `<i data-lucide="plane-takeoff" class="w-3.5 h-3.5"></i> ${f.callsign}`;
+      lastFlightData = f;
+      currentCallsign = f.callsign || '';
 
-      const afBadge = document.getElementById('airframe-badge');
-      afBadge.className = 'bg-inset border border-border text-amber text-[11px] px-2.5 py-0.5 rounded inline-block';
-      afBadge.textContent = `${f.aircraft_icao} / ${f.aircraft_name}`;
+      document.getElementById('callsign-badge').querySelector('span').textContent = currentCallsign || '—';
+      document.getElementById('airframe-badge').textContent = f.aircraft_icao || '—';
+      document.getElementById('telephony-text').textContent = f.telephony ? `"${f.telephony}"` : '';
 
-      const tel = document.getElementById('telephony-text');
-      tel.className = 'text-amber';
-      tel.textContent = `"${f.telephony}"`;
+      document.getElementById('leg-dist').textContent = f.distance_nm ? formatDistance(f.distance_nm) : '—';
+      document.getElementById('block-time').textContent = f.block_minutes ? fmtMins(f.block_minutes) : '—';
+      document.getElementById('air-time').textContent = f.air_minutes
+        ? fmtMins(f.air_minutes)
+        : (f.block_minutes ? fmtMins(Math.max(15, f.block_minutes - 25)) : '—');
 
-      const distEl = document.getElementById('leg-dist');
-      distEl.className = 'text-amber text-xs';
-      distEl.textContent = formatDistance(f.distance_nm);
-
-      const blockEl = document.getElementById('block-time');
-      blockEl.className = 'text-amber text-xs';
-      blockEl.textContent = formatMins(f.block_minutes);
-
-      const airMins = Math.max(15, f.block_minutes - 30);
-      const airEl = document.getElementById('air-time');
-      airEl.className = 'text-amber text-xs';
-      airEl.textContent = formatMins(airMins);
-
-      document.getElementById('orig-header').innerHTML = `${f.origin_icao} <span class="text-amber font-normal">${f.origin_name}, ${f.origin_city}</span>`;
+      document.getElementById('orig-header').textContent = `${f.origin_icao} ${f.origin_city || f.origin_name || ''}`.trim();
+      document.getElementById('orig-rwy').textContent = f.origin_rwy || '—';
       document.getElementById('orig-elev').textContent = formatElevation(f.origin_elev);
-      document.getElementById('orig-rwy').textContent = f.origin_rwy;
+      document.getElementById('orig-metar').textContent = f.origin_metar || 'METAR unavailable';
+      applyFlightCatBadge(document.getElementById('orig-cat'), f.origin_flight_category);
 
-      document.getElementById('dest-header').innerHTML = `${f.dest_icao} <span class="text-amber font-normal">${f.dest_name}, ${f.dest_city}</span>`;
+      document.getElementById('dest-header').textContent = `${f.dest_icao} ${f.dest_city || f.dest_name || ''}`.trim();
+      document.getElementById('dest-rwy').textContent = f.dest_rwy || '—';
       document.getElementById('dest-elev').textContent = formatElevation(f.dest_elev);
-      document.getElementById('dest-rwy').textContent = f.dest_rwy;
+      document.getElementById('dest-metar').textContent = f.dest_metar || 'METAR unavailable';
+      applyFlightCatBadge(document.getElementById('dest-cat'), f.dest_flight_category);
 
-      const origMetar = document.getElementById('orig-metar');
-      origMetar.className = 'bg-inset border border-border rounded px-2.5 py-1 text-[11px] text-neon truncate';
-      origMetar.textContent = f.origin_metar || 'METAR unavailable';
-
-      const destMetar = document.getElementById('dest-metar');
-      destMetar.className = 'bg-inset border border-border rounded px-2.5 py-1 text-[11px] text-neon truncate';
-      destMetar.textContent = f.dest_metar || 'METAR unavailable';
-
-      applyFlightCategoryBadge(document.getElementById('orig-fltcat'), parseFlightCategory(f.origin_metar));
-      applyFlightCategoryBadge(document.getElementById('dest-fltcat'), parseFlightCategory(f.dest_metar));
-
-      const airlineCode = f.callsign.replace(/[0-9]/g, '');
-      const flightNum = f.callsign.replace(/[^0-9]/g, '');
+      const airlineCode = getAirlinePrefix(f);
+      const fltNum = (f.flight_number || currentCallsign.slice(3) || '').replace(/[^0-9A-Z]/gi, '');
       const sbParams = new URLSearchParams({
         airline: airlineCode,
-        fltnum: flightNum,
-        orig: f.origin_icao,
-        dest: f.dest_icao,
-        type: f.aircraft_icao,
-        origrwy: f.origin_rwy,
-        destrwy: f.dest_rwy,
-        callsign: f.callsign
+        fltnum: fltNum,
+        orig: f.origin_icao || '',
+        dest: f.dest_icao || '',
+        type: f.aircraft_icao || '',
+        callsign: currentCallsign,
       });
-      const sbLink = document.getElementById('simbrief-link');
-      sbLink.href = `https://dispatch.simbrief.com/options/custom?${sbParams}`;
-      sbLink.classList.remove('opacity-40', 'pointer-events-none');
-
-      lucide.createIcons();
+      document.getElementById('simbrief-link').href = `https://dispatch.simbrief.com/options/custom?${sbParams}`;
+      const isMulti = currentRotation.length > 1;
+      const isDone = dispatchedLegs.has(activeLegIndex);
+      document.getElementById('simbrief-label').textContent = isMulti
+        ? (isDone ? `Re-dispatch Leg ${activeLegIndex + 1} on SimBrief` : `Dispatch Leg ${activeLegIndex + 1} on SimBrief`)
+        : 'Dispatch on SimBrief';
+      document.getElementById('btn-reroll-label').textContent = isMulti ? 'New rotation' : 'Try another';
     }
 
     async function fetchLeg(params) {
-      const res = await fetch(`${API_BASE}/api/flights/random?${params}`);
-      if (!res.ok) return null;
-      return await res.json();
+      try {
+        const res = await fetch(`${API_BASE}/api/flights/random?${params}`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        return null;
+      }
     }
 
     async function rollFlight() {
       const btn = document.getElementById('btn-generate');
-      const originalHtml = btn.innerHTML;
+      const label = document.getElementById('btn-generate-label');
+      const reroll = document.getElementById('btn-reroll');
+      const deadEnd = document.getElementById('dead-end-box');
+
+      deadEnd.classList.add('hidden');
+      savePrefs();
+
+      const rotMode = document.querySelector('.rot-pill.is-active')?.dataset.rot || 'single';
+
+      const filters = {
+        aircraft: [...document.querySelectorAll('.ac-pill.is-active')].map(b => b.dataset.ac),
+        categories: [...document.querySelectorAll('.cat-pill.is-active')].map(b => b.dataset.cat),
+        flightTypes: [...document.querySelectorAll('.ftype-pill.is-active')].map(b => b.dataset.ftype),
+        airline: document.getElementById('airline-value').value.trim(),
+        origin: document.getElementById('origin-value').value.trim(),
+        dest: document.getElementById('dest-value').value.trim(),
+        originRegion: document.getElementById('origin-region')?.value.trim() || '',
+        destRegion: document.getElementById('dest-region')?.value.trim() || '',
+        durationOn: toggleDuration.checked,
+        distanceOn: toggleDistance.checked,
+      };
+
+      const applyTimeDist = (p) => {
+        if (filters.durationOn) p.set('maxMinutes', sliderDuration.value);
+        if (filters.distanceOn) p.set('maxDistance', sliderDistance.value);
+        return p;
+      };
+
+      const params = new URLSearchParams();
+      if (filters.aircraft.length) params.set('aircraft', filters.aircraft.join(','));
+      if (filters.categories.length) params.set('category', filters.categories.join(','));
+      if (filters.flightTypes.length) params.set('flightType', filters.flightTypes.join(','));
+      if (filters.airline) params.set('airline', filters.airline);
+      if (filters.origin) params.set('origin', filters.origin);
+      if (filters.dest) params.set('destination', filters.dest);
+      if (filters.originRegion) params.set('originRegion', filters.originRegion);
+      if (filters.destRegion) params.set('destRegion', filters.destRegion);
+      applyTimeDist(params);
+
       btn.disabled = true;
-      btn.innerHTML = '<span>SEARCHING FLIGHTS...</span>';
+      reroll.disabled = true;
+      label.textContent = 'Finding a route…';
 
       try {
-        const rotMode = document.querySelector('.rot-pill.bg-amber')?.dataset.rot || 'single';
-
-        const baseParams = new URLSearchParams();
-        const orig = document.getElementById('origin-select').value;
-        const dest = document.getElementById('dest-select').value;
-        const origReg = document.getElementById('origin-region').value;
-        const destReg = document.getElementById('dest-region').value;
-        const selectedAirline = document.getElementById('airline-select').value;
-
-        if (orig) baseParams.set('origin', orig);
-        if (dest) baseParams.set('destination', dest);
-        if (origReg) baseParams.set('originRegion', origReg);
-        if (destReg) baseParams.set('destRegion', destReg);
-        if (selectedAirline) baseParams.set('airline', selectedAirline);
-        if (toggleDuration.checked) baseParams.set('maxMinutes', sliderDuration.value);
-        if (toggleDistance.checked) baseParams.set('maxDistance', sliderDistance.value);
-
-        const selectedAc = [...document.querySelectorAll('.ac-pill.bg-amber')].map(b => b.dataset.ac);
-        if (selectedAc.length) baseParams.set('aircraft', selectedAc.join(','));
-
-        const selectedCategories = [...document.querySelectorAll('.cat-pill.bg-amber')].map(b => b.dataset.cat);
-        if (selectedCategories.length) baseParams.set('category', selectedCategories.join(','));
-
-        const selectedFlightType = document.querySelector('.ftype-pill.bg-amber');
-        if (selectedFlightType) baseParams.set('flightType', selectedFlightType.dataset.ftype);
-
-        // Leg 1
-        const leg1 = await fetchLeg(baseParams);
+        const leg1 = await fetchLeg(params);
         if (!leg1) {
-          showMessageBox(
-            'No Matching Flight Found',
-            'No flight matched your selected filters. Try adjusting the distance/duration slider, changing the flight type, or picking a different aircraft or airline.'
-          );
+          showDeadEnd(filters);
           return;
         }
 
         const legs = [leg1];
+        const leg1Airline = getAirlinePrefix(leg1);
 
-        // Out-and-Back (2 legs: A -> B -> A, same airline)
-        if (rotMode === 'turnaround') {
-          const leg1Prefix = (leg1.callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
-          const retParams = new URLSearchParams();
-          retParams.set('origin', leg1.dest_icao);
-          retParams.set('destination', leg1.origin_icao);
-          if (selectedAc.length) retParams.set('aircraft', selectedAc.join(','));
+        // Out-and-Back (A -> B -> A, same airline, prefer same aircraft)
+        if (rotMode === 'return' || rotMode === 'turnaround') {
+          let retLeg = await fetchLeg(applyTimeDist(new URLSearchParams({
+            origin: leg1.dest_icao,
+            destination: leg1.origin_icao,
+            airline: leg1Airline,
+            aircraft: leg1.aircraft_icao,
+          })));
 
-          const realReturn = await fetchLeg(retParams);
-          const retPrefix = (realReturn?.callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
+          if (!retLeg || getAirlinePrefix(retLeg) !== leg1Airline) {
+            retLeg = await fetchLeg(applyTimeDist(new URLSearchParams({
+              origin: leg1.dest_icao,
+              destination: leg1.origin_icao,
+              airline: leg1Airline,
+            })));
+          }
 
-          legs.push(realReturn && retPrefix === leg1Prefix ? realReturn : buildReturnLeg(leg1));
+          if (retLeg && getAirlinePrefix(retLeg) === leg1Airline) {
+            legs.push(retLeg);
+          } else {
+            legs.push(buildReturnLeg(leg1));
+          }
         }
 
-        // Multi-Leg (up to 3 legs)
-        if (rotMode === 'multileg') {
-          const leg2Params = new URLSearchParams();
-          leg2Params.set('origin', leg1.dest_icao);
-          if (selectedAirline) leg2Params.set('airline', selectedAirline);
-          if (selectedAc.length) leg2Params.set('aircraft', selectedAc.join(','));
-          if (selectedCategories.length) leg2Params.set('category', selectedCategories.join(','));
-          if (toggleDuration.checked) leg2Params.set('maxMinutes', sliderDuration.value);
-          if (toggleDistance.checked) leg2Params.set('maxDistance', sliderDistance.value);
-          const leg2 = await fetchLeg(leg2Params);
+        // Multi-Leg (2 to 5 legs, applying Duration / Distance filters to every leg)
+        if (rotMode === 'multi' || rotMode === 'multileg') {
+          const targetLegs = Math.min(
+            5,
+            Math.max(2, parseInt(document.querySelector('.leg-count-pill.is-active')?.dataset.legs || '3', 10))
+          );
 
-          if (leg2 && leg2.dest_icao !== leg1.origin_icao) {
-            legs.push(leg2);
+          const visitedAirports = new Set([leg1.origin_icao, leg1.dest_icao]);
 
-            const closeParams = new URLSearchParams();
-            closeParams.set('origin', leg2.dest_icao);
-            closeParams.set('destination', leg1.origin_icao);
-            let leg3 = await fetchLeg(closeParams);
-            if (!leg3) {
-              const onwardParams = new URLSearchParams();
-              onwardParams.set('origin', leg2.dest_icao);
-              if (selectedAirline) onwardParams.set('airline', selectedAirline);
-              if (selectedAc.length) onwardParams.set('aircraft', selectedAc.join(','));
-              if (selectedCategories.length) onwardParams.set('category', selectedCategories.join(','));
-              leg3 = await fetchLeg(onwardParams);
+          for (let legNum = 2; legNum <= targetLegs; legNum++) {
+            const prevLeg = legs[legs.length - 1];
+            const prevAirline = getAirlinePrefix(prevLeg);
+            const isFinalLeg = legNum === targetLegs;
+
+            const isValidHop = (candidate, allowReturnHome = false) => {
+              if (!candidate || !candidate.dest_icao) return false;
+              if (candidate.dest_icao === prevLeg.dest_icao) return false;
+              if (allowReturnHome && candidate.dest_icao === leg1.origin_icao) return true;
+              if (!allowReturnHome && candidate.dest_icao === leg1.origin_icao) return false;
+              return !visitedAirports.has(candidate.dest_icao);
+            };
+
+            let nextLeg = null;
+
+            // On the final leg, try closing the loop back to origin first
+            if (isFinalLeg && targetLegs >= 3) {
+              const closeAttempts = [
+                () => applyTimeDist(new URLSearchParams({
+                  origin: prevLeg.dest_icao,
+                  destination: leg1.origin_icao,
+                  ...(prevAirline ? { airline: prevAirline } : {}),
+                })),
+                () => applyTimeDist(new URLSearchParams({
+                  origin: prevLeg.dest_icao,
+                  destination: leg1.origin_icao,
+                })),
+              ];
+
+              for (const makeParams of closeAttempts) {
+                const candidate = await fetchLeg(makeParams());
+                if (isValidHop(candidate, true)) {
+                  nextLeg = candidate;
+                  break;
+                }
+              }
             }
-            if (leg3) legs.push(leg3);
-          } else {
+
+            // Standard onward hop (same airline -> same category -> any airline)
+            if (!nextLeg) {
+              const hopAttempts = [
+                () => {
+                  const p = new URLSearchParams({ origin: prevLeg.dest_icao });
+                  if (prevAirline) p.set('airline', prevAirline);
+                  if (filters.aircraft.length) p.set('aircraft', filters.aircraft.join(','));
+                  else if (prevLeg.aircraft_icao) p.set('aircraft', prevLeg.aircraft_icao);
+                  return applyTimeDist(p);
+                },
+                () => {
+                  const p = new URLSearchParams({ origin: prevLeg.dest_icao });
+                  if (filters.categories.length) p.set('category', filters.categories.join(','));
+                  return applyTimeDist(p);
+                },
+                () => applyTimeDist(new URLSearchParams({ origin: prevLeg.dest_icao })),
+              ];
+
+              for (const makeParams of hopAttempts) {
+                const candidate = await fetchLeg(makeParams());
+                if (isValidHop(candidate, isFinalLeg)) {
+                  nextLeg = candidate;
+                  break;
+                }
+              }
+            }
+
+            if (nextLeg) {
+              legs.push(nextLeg);
+              visitedAirports.add(nextLeg.dest_icao);
+            } else {
+              break;
+            }
+          }
+
+          if (legs.length === 1 && !filters.durationOn && !filters.distanceOn) {
             legs.push(buildReturnLeg(leg1));
           }
         }
 
         currentRotation = legs;
         activeLegIndex = 0;
+        dispatchedLegs.clear();
 
+        // Est Duty Period = sum of block times + turnaround between legs
         const totalBlock = legs.reduce((sum, l) => sum + (Number(l.block_minutes) || 0), 0);
-        const turnarounds = Math.max(0, legs.length - 1) * 40;
-        document.getElementById('duty-period').textContent = formatMins(totalBlock + turnarounds);
+        const totalDuty = totalBlock + Math.max(0, legs.length - 1) * TURNAROUND_MINS;
+        const rotStat = document.getElementById('rotation-stat');
+        document.getElementById('duty-period').textContent = fmtMins(totalDuty);
+        if (rotStat) rotStat.classList.toggle('hidden', legs.length <= 1);
+
+        renderLegTabs();
+        renderTimeline();
+        displayLeg(legs[0]);
+        drawRotation(legs, 0);
+
+        // Est Duty Period = sum of block times + 40 min turnaround between legs
+        
+        document.getElementById('duty-period').textContent = fmtMins(totalBlock + Math.max(0, legs.length - 1) * 40);
 
         renderLegTabs();
         displayLeg(legs[0]);
         drawRotation(legs, 0);
+
+        setTimeout(() => {
+          btnShowDrawer.classList.add('hidden');
+          flightDrawer.classList.add('is-open');
+        }, 280);
       } catch (err) {
-        console.warn('Dart backend offline or request failed:', err.message);
-        showMessageBox(
-          'Unable to Reach Server',
-          'Could not connect to the DIRECTTO backend at http://localhost:8080. Make sure your Dart server is running and try again.'
-        );
+        console.warn('rollFlight error:', err);
+        showDeadEnd(filters, 'Could not connect to the flight server.');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = originalHtml;
-        lucide.createIcons();
+        reroll.disabled = false;
+        label.textContent = 'Generate Flight';
       }
     }
 
+    // 12. DRAWER & ACTION LISTENERS
+    document.getElementById('simbrief-link').addEventListener('click', () => {
+      if (!currentRotation.length) return;
+      dispatchedLegs.add(activeLegIndex);
+
+      // Move to the next undispatched leg automatically
+      const nextIdx = currentRotation.findIndex((_, i) => i > activeLegIndex && !dispatchedLegs.has(i));
+      const fallbackIdx = currentRotation.findIndex((_, i) => !dispatchedLegs.has(i));
+      if (nextIdx !== -1) activeLegIndex = nextIdx;
+      else if (fallbackIdx !== -1) activeLegIndex = fallbackIdx;
+
+      renderLegTabs();
+      renderTimeline();
+      displayLeg(currentRotation[activeLegIndex]);
+      drawRotation(currentRotation, activeLegIndex);
+    });
     document.getElementById('btn-generate').addEventListener('click', rollFlight);
+    document.getElementById('btn-reroll').addEventListener('click', rollFlight);
+
+    document.getElementById('btn-copy-cs').addEventListener('click', () => {
+      if (currentCallsign) navigator.clipboard?.writeText(currentCallsign);
+    });
+
+    document.getElementById('btn-close-drawer').addEventListener('click', () => {
+      flightDrawer.classList.remove('is-open');
+      if (currentCallsign) {
+        btnShowDrawerLabel.textContent = `Show ${currentCallsign}`;
+        btnShowDrawer.classList.remove('hidden');
+      }
+    });
+
+    btnShowDrawer.addEventListener('click', () => {
+      btnShowDrawer.classList.add('hidden');
+      flightDrawer.classList.add('is-open');
+    });
+
+    // Boot
+    loadPrefs();
     applyUnitPreferences();
+    loadOnlineFleetCatalog();
+    loadAirlines();
+    loadAirports();
+    fetchNetworkFeed();
   </script>
 </body>
 </html>
