@@ -823,21 +823,20 @@ class FlightRepository {
     }
     if (maxMinutes != null) {
       final blockMins = f['block_minutes'] as int;
-      final tolerance = (maxMinutes * 0.25).round().clamp(30, 90);
-      if (blockMins < maxMinutes - tolerance ||
-          blockMins > maxMinutes + tolerance) {
+      const tolerance = 15; // ±15 min (bump to 30 if too few routes match)
+      if ((blockMins - maxMinutes).abs() > tolerance) {
         return false;
       }
     }
     if (maxDistance != null) {
       final distNm = f['distance_nm'] as int;
-      final tolerance = (maxDistance * 0.25).round().clamp(150, 600);
-      if (distNm < maxDistance - tolerance ||
-          distNm > maxDistance + tolerance) {
+      final tolerance = (maxDistance * 0.10).round().clamp(75, 250);
+      if ((distNm - maxDistance).abs() > tolerance) {
         return false;
       }
     }
     return true;
+
   }
 
   List<String> _parseCsvLine(String line) {
