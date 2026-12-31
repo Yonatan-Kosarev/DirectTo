@@ -255,10 +255,32 @@ async function handleRandomFlight(url, env) {
   const originRegion = params.get('originRegion') || '';
   const destFilter = (params.get('destination') || '').toUpperCase();
   const destRegion = params.get('destRegion') || '';
+  const airlineFilter = (params.get('airline') || '').toUpperCase();
+  const flightTypeFilter = params.get('flightType') || '';
   const aircraftFilter = (params.get('aircraft') || '').split(',').filter(Boolean).map((s) => s.toUpperCase());
   const categoryFilter = (params.get('category') || '').split(',').filter(Boolean);
   const maxMinutes = params.get('maxMinutes') ? Number(params.get('maxMinutes')) : null;
   const maxDistance = params.get('maxDistance') ? Number(params.get('maxDistance')) : null;
+
+  function matches(f) {
+    if (origin && f.origin_icao !== origin) return false;
+    if (destFilter && f.dest_icao !== destFilter) return false;
+    if (originRegion && f.origin_region !== originRegion) return false;
+    if (destRegion && f.dest_region !== destRegion) return false;
+    if (airlineFilter && !f.callsign.startsWith(airlineFilter)) return false;
+    if (aircraftFilter.length && !aircraftFilter.includes(f.aircraft_icao)) return false;
+    if (categoryFilter.length && !categoryFilter.includes(f.category)) return false;
+    if (flightTypeFilter && f.flight_type !== flightTypeFilter) return false;
+    if (maxMinutes) {
+      const tol = Math.min(90, Math.max(30, Math.round(maxMinutes * 0.25)));
+      if (f.block_minutes < maxMinutes - tol || f.block_minutes > maxMinutes + tol) return false;
+    }
+    if (maxDistance) {
+      const tol = Math.min(600, Math.max(150, Math.round(maxDistance * 0.25)));
+      if (f.distance_nm < maxDistance - tol || f.distance_nm > maxDistance + tol) return false;
+    }
+    return true;
+  }
 
   let depIcao;
   if (origin) depIcao = origin;
@@ -293,25 +315,16 @@ async function handleRandomFlight(url, env) {
           const distNm = haversineNm(origApt.lat, origApt.lon, destApt.lat, destApt.lon);
           const blockMins = Math.round((distNm / 445) * 60) + 30;
           const acIcao = 'B738';
-          const category = categoryForAircraft(acIcao, distNm);
-
-          if (destFilter && arrIcao !== destFilter) continue;
-          if (destRegion && destApt.region !== destRegion) continue;
-          if (aircraftFilter.length && !aircraftFilter.includes(acIcao)) continue;
-          if (categoryFilter.length && !categoryFilter.includes(category)) continue;
-          if (maxDistance && distNm > maxDistance) continue;
-          if (maxMinutes && blockMins > maxMinutes) continue;
-
           const airlineName = f.airline?.name || 'Commercial Airline';
           const callsign = (f.callSign || `${f.airline?.icao || 'FLT'}${Math.floor(100 + Math.random() * 899)}`).toUpperCase();
 
-          candidates.push({
+          const candidate = {
             callsign,
             telephony: `${airlineName.toUpperCase()} ${callsign.slice(3)}`,
             airline_name: airlineName,
             aircraft_icao: acIcao,
             aircraft_name: f.aircraft?.model || 'Boeing 737-800',
-            category,
+            category: categoryForAircraft(acIcao, distNm),
             flight_type: origApt.country === destApt.country ? 'Domestic' : distNm >= 2500 ? 'Transcontinental' : 'International',
             distance_nm: distNm,
             block_minutes: blockMins,
@@ -332,7 +345,8 @@ async function handleRandomFlight(url, env) {
             dest_lon: destApt.lon,
             dest_elev: Math.round(destApt.elevation || 0),
             dest_rwy: f.arrival?.runway || 'AUTO',
-          });
+          };
+          if (matches(candidate)) candidates.push(candidate);
         }
         if (candidates.length) {
           flight = candidates[Math.floor(Math.random() * candidates.length)];
@@ -341,45 +355,63 @@ async function handleRandomFlight(url, env) {
     } catch {}
   }
 
-  // 2. Fallback to a real hub-pair route if no AeroDataBox key or no match
+  // 2. Filtered hub-pair fallback (respects all active filters)
   if (!flight) {
-    const arrPool = ALL_HUBS.filter((h) => h !== depIcao);
-    const arrIcao = destFilter && CACHE.airports[destFilter] ? destFilter : arrPool[Math.floor(Math.random() * arrPool.length)];
-    const origApt = CACHE.airports[depIcao];
-    const destApt = CACHE.airports[arrIcao];
-    const distNm = haversineNm(origApt.lat, origApt.lon, destApt.lat, destApt.lon);
-    const blockMins = Math.round((distNm / 445) * 60) + 30;
-    const acIcao = distNm >= 2600 ? 'B789' : 'B738';
-    const num = Math.floor(100 + Math.random() * 899);
+    const depPool = origin ? [origin] : originRegion && HUBS_BY_REGION[originRegion] ? HUBS_BY_REGION[originRegion] : ALL_HUBS;
+    const arrPool = destFilter ? [destFilter] : destRegion && HUBS_BY_REGION[destRegion] ? HUBS_BY_REGION[destRegion] : ALL_HUBS;
+    const fallbackCandidates = [];
 
-    flight = {
-      callsign: `DAL${num}`,
-      telephony: `DELTA ${num}`,
-      airline_name: 'Delta Air Lines',
-      aircraft_icao: acIcao,
-      aircraft_name: acIcao,
-      category: categoryForAircraft(acIcao, distNm),
-      flight_type: origApt.country === destApt.country ? 'Domestic' : distNm >= 2500 ? 'Transcontinental' : 'International',
-      distance_nm: distNm,
-      block_minutes: blockMins,
-      source: 'fallback_hub_pair',
-      origin_icao: depIcao,
-      origin_name: origApt.name || depIcao,
-      origin_city: origApt.city || depIcao,
-      origin_region: origApt.region,
-      origin_lat: origApt.lat,
-      origin_lon: origApt.lon,
-      origin_elev: Math.round(origApt.elevation || 0),
-      origin_rwy: 'AUTO',
-      dest_icao: arrIcao,
-      dest_name: destApt.name || arrIcao,
-      dest_city: destApt.city || arrIcao,
-      dest_region: destApt.region,
-      dest_lat: destApt.lat,
-      dest_lon: destApt.lon,
-      dest_elev: Math.round(destApt.elevation || 0),
-      dest_rwy: 'AUTO',
-    };
+    for (const o of depPool) {
+      const origApt = CACHE.airports[o];
+      if (!origApt) continue;
+      for (const d of arrPool) {
+        if (o === d) continue;
+        const destApt = CACHE.airports[d];
+        if (!destApt) continue;
+        const distNm = haversineNm(origApt.lat, origApt.lon, destApt.lat, destApt.lon);
+        const blockMins = Math.round((distNm / 445) * 60) + 30;
+        const acIcao = distNm >= 2600 ? 'B789' : 'B738';
+        const num = Math.floor(100 + Math.random() * 899);
+
+        const candidate = {
+          callsign: `DAL${num}`,
+          telephony: `DELTA ${num}`,
+          airline_name: 'Delta Air Lines',
+          aircraft_icao: acIcao,
+          aircraft_name: acIcao,
+          category: categoryForAircraft(acIcao, distNm),
+          flight_type: origApt.country === destApt.country ? 'Domestic' : distNm >= 2500 ? 'Transcontinental' : 'International',
+          distance_nm: distNm,
+          block_minutes: blockMins,
+          source: 'fallback_hub_pair',
+          origin_icao: o,
+          origin_name: origApt.name || o,
+          origin_city: origApt.city || o,
+          origin_region: origApt.region,
+          origin_lat: origApt.lat,
+          origin_lon: origApt.lon,
+          origin_elev: Math.round(origApt.elevation || 0),
+          origin_rwy: 'AUTO',
+          dest_icao: d,
+          dest_name: destApt.name || d,
+          dest_city: destApt.city || d,
+          dest_region: destApt.region,
+          dest_lat: destApt.lat,
+          dest_lon: destApt.lon,
+          dest_elev: Math.round(destApt.elevation || 0),
+          dest_rwy: 'AUTO',
+        };
+        if (matches(candidate)) fallbackCandidates.push(candidate);
+      }
+    }
+
+    if (fallbackCandidates.length) {
+      flight = fallbackCandidates[Math.floor(Math.random() * fallbackCandidates.length)];
+    }
+  }
+
+  if (!flight) {
+    return jsonResponse({ error: 'No matching flights found' }, 404);
   }
 
   const [originMetar, destMetar] = await Promise.all([
