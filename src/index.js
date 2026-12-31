@@ -680,9 +680,32 @@ export default {
     if (pathname === '/api/health') {
       return jsonResponse({ status: 'ok', service: 'DIRECTTO Cloudflare Worker' });
     }
+
     if (pathname === '/api/airports') {
       await ensureAirports();
       return jsonResponse(CACHE.airportList);
+    }
+    if (pathname === '/api/debug/aero') {
+      const icao = (url.searchParams.get('icao') || 'EDDF').toUpperCase();
+      const hasKey = Boolean(env.RAPIDAPI_KEY && env.RAPIDAPI_KEY.trim());
+      if (!hasKey) {
+        return jsonResponse({ has_key: false, error: 'RAPIDAPI_KEY secret missing at runtime' });
+      }
+      const apiUrl = `https://aerodatabox.p.rapidapi.com/flights/airports/icao/${icao}?offsetMinutes=-60&durationMinutes=720&withLeg=true&direction=Departure&withCancelled=false&withCodeshared=false`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          'X-RapidAPI-Key': env.RAPIDAPI_KEY.trim(),
+          'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com',
+        },
+      });
+      const text = await res.text();
+      return jsonResponse({
+        has_key: true,
+        status: res.status,
+        icao,
+        departures_count: res.ok ? (JSON.parse(text).departures || []).length : 0,
+        preview: res.ok ? 'OK' : text.slice(0, 300),
+      });
     }
     if (pathname === '/api/aircraft') {
       return jsonResponse(await getAircraftCatalog());
