@@ -27,7 +27,8 @@ const CACHE = {
   airportList: null,
   aircraft: null,
   airlines: null,
-  airlinesByIcao: null,
+  airlinesByCode: null,
+  routes: null,
   vatsim: null,
   vatsimAt: 0,
   ivao: null,
@@ -65,6 +66,27 @@ function regionFromCountry(country = '') {
   if (['ZA', 'MA', 'ET', 'KE', 'NG'].includes(c)) return 'Africa';
   if (['AU', 'NZ'].includes(c)) return 'Oceania';
   return 'Europe';
+}
+
+function mapOpenFlightsEquip(token) {
+  const map = {
+    '318': 'A318', '319': 'A319', '320': 'A320', '321': 'A321',
+    '32A': 'A320', '32B': 'A321', '32N': 'A20N', '32Q': 'A21N',
+    '332': 'A332', '333': 'A333', '339': 'A339', '343': 'A343',
+    '346': 'A346', '359': 'A359', '35K': 'A35K', '380': 'A388',
+    '388': 'A388', '306': 'A306', '737': 'B737', '73G': 'B737',
+    '738': 'B738', '73H': 'B738', '739': 'B739', '73J': 'B739',
+    '7M8': 'B38M', '7M9': 'B39M', '752': 'B752', '753': 'B753',
+    '763': 'B763', '764': 'B764', '772': 'B772', '77L': 'B772',
+    '773': 'B77W', '77W': 'B77W', '77F': 'B77F', '788': 'B788',
+    '789': 'B789', '78X': 'B78X', '744': 'B744', '748': 'B748',
+    '74F': 'B74F', '76F': 'B76F', '75F': 'B75F', 'M11': 'MD11',
+    'E70': 'E170', 'E75': 'E75L', 'E7W': 'E75L', 'E90': 'E190',
+    'E95': 'E195', 'CR7': 'CRJ7', 'CR9': 'CRJ9', 'CRK': 'CRJX',
+    'CS1': 'BCS1', 'CS3': 'BCS3', '221': 'BCS1', '223': 'BCS3',
+    'AT4': 'AT45', 'AT7': 'AT76', 'DH4': 'DH8D', 'SF3': 'SF34',
+  };
+  return map[token] || '';
 }
 
 function mapAircraftIcao(model = '', distNm = 1500) {
@@ -123,17 +145,6 @@ function categoryForAircraft(icao, distNm) {
   return distNm >= 3200 ? 'Wide-body' : 'Narrow-body';
 }
 
-function maxRangeForAircraft(acIcao) {
-  if (['AT45', 'AT76', 'DH8D', 'SF34', 'E170', 'E190', 'E195', 'E75L', 'CRJ7', 'CRJ9', 'CRJX', 'A318', 'A319'].includes(acIcao)) return 1600;
-  if (['A320', 'A20N', 'A321', 'A21N', 'B737', 'B738', 'B739', 'B38M', 'B39M', 'BCS1', 'BCS3'].includes(acIcao)) return 2700;
-  return 10000;
-}
-
-function minRangeForAircraft(acIcao) {
-  if (['A388', 'B744', 'B748', 'B77W', 'B772', 'B788', 'B789', 'B78X', 'A359', 'A35K', 'A332', 'A333', 'A339'].includes(acIcao)) return 1200;
-  return 0;
-}
-
 function matchesFlightType(requestedType, origApt, destApt, distNm) {
   if (!requestedType) return true;
   const types = requestedType.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
@@ -174,45 +185,6 @@ function parseFlightCategory(metarRaw = '') {
   if (ceilingFt < 1000 || visSm < 3) return 'IFR';
   if (ceilingFt <= 3000 || visSm <= 5) return 'MVFR';
   return 'VFR';
-}
-
-function pickAircraftForRoute(distNm, aircraftFilter, categoryFilter) {
-  if (aircraftFilter.length) {
-    const viable = aircraftFilter.filter(
-      (ac) => distNm >= minRangeForAircraft(ac) && distNm <= maxRangeForAircraft(ac)
-    );
-    if (!viable.length) return null;
-    return viable[Math.floor(Math.random() * viable.length)];
-  }
-
-  const poolByCategory = {
-    'regional jets': ['E190', 'E195', 'CRJ9', 'AT76', 'DH8D', 'BCS3'],
-    'narrow-body': ['A320', 'A321', 'B738', 'A20N', 'B38M'],
-    'wide-body': ['B789', 'A359', 'B77W', 'A333', 'B788'],
-    'jumbo': ['A388', 'B748', 'B744'],
-    'freighter': ['B77F', 'B74F', 'B76F', 'MD11'],
-  };
-
-  if (categoryFilter.length) {
-    const candidates = [];
-    for (const cat of categoryFilter) {
-      const pool = poolByCategory[cat] || [];
-      for (const ac of pool) {
-        if (distNm >= minRangeForAircraft(ac) && distNm <= maxRangeForAircraft(ac)) {
-          candidates.push(ac);
-        }
-      }
-    }
-    if (!candidates.length) return null;
-    return candidates[Math.floor(Math.random() * candidates.length)];
-  }
-
-  const defaultPool = distNm >= 2600
-    ? ['B77W', 'B789', 'A359', 'A333']
-    : distNm <= 600
-      ? ['E190', 'A320', 'B738', 'A319']
-      : ['A320', 'A321', 'B738'];
-  return defaultPool[Math.floor(Math.random() * defaultPool.length)];
 }
 
 async function ensureAirports() {
@@ -287,10 +259,11 @@ async function getAirlines() {
   const res = await fetch('https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat');
   const text = await res.text();
   const list = [];
-  const byIcao = {};
+  const byCode = {};
   for (const line of text.split('\n')) {
     const cols = line.split(',').map((c) => c.replace(/"/g, '').trim());
     if (cols.length < 8 || cols[7] !== 'Y') continue;
+    const iata = cols[3].toUpperCase();
     const icao = cols[4].toUpperCase();
     if (icao.length !== 3 || icao === '\\N') continue;
     const item = {
@@ -299,11 +272,62 @@ async function getAirlines() {
       callsign: cols[5] && cols[5] !== '\\N' ? cols[5].toUpperCase() : cols[1].toUpperCase(),
     };
     list.push(item);
-    byIcao[icao] = item;
+    byCode[icao] = item;
+    if (iata.length === 2 && iata !== '\\N') byCode[iata] = item;
   }
   CACHE.airlines = list;
-  CACHE.airlinesByIcao = byIcao;
+  CACHE.airlinesByCode = byCode;
   return list;
+}
+
+async function ensureRoutes() {
+  if (CACHE.routes) return;
+  await Promise.all([ensureAirports(), getAirlines()]);
+  const res = await fetch('https://raw.githubusercontent.com/jpatokal/openflights/master/data/routes.dat');
+  if (!res.ok) {
+    CACHE.routes = [];
+    return;
+  }
+  const text = await res.text();
+  const parsed = [];
+  const seen = new Set();
+
+  for (const line of text.split('\n')) {
+    const cols = line.split(',');
+    if (cols.length < 9 || cols[7].trim() !== '0') continue;
+
+    const airlineCode = cols[0].trim().toUpperCase();
+    const srcCode = cols[2].trim().toUpperCase();
+    const dstCode = cols[4].trim().toUpperCase();
+    const equipRaw = cols[8].trim().toUpperCase();
+
+    const airline = CACHE.airlinesByCode[airlineCode];
+    const origApt = CACHE.airportsByIata[srcCode] || CACHE.airports[srcCode];
+    const destApt = CACHE.airportsByIata[dstCode] || CACHE.airports[dstCode];
+    if (!airline || !origApt || !destApt) continue;
+
+    const depIcao = origApt.icao;
+    const arrIcao = destApt.icao;
+    if (depIcao === arrIcao) continue;
+
+    const dedupeKey = `${airline.icao}-${depIcao}-${arrIcao}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const equipList = equipRaw
+      .split(/\s+/)
+      .map(mapOpenFlightsEquip)
+      .filter(Boolean);
+
+    parsed.push({
+      airline_icao: airline.icao,
+      dep_icao: depIcao,
+      arr_icao: arrIcao,
+      equip: equipList,
+    });
+  }
+
+  CACHE.routes = parsed;
 }
 
 async function getMetar(icao) {
@@ -436,11 +460,6 @@ async function handleRandomFlight(url, env) {
 
     if (aircraftFilter.length && !aircraftFilter.includes(f.aircraft_icao)) return false;
     if (categoryFilter.length && !categoryFilter.includes(f.category.toLowerCase())) return false;
-
-    // Realistic aircraft range enforcement
-    if (f.distance_nm > maxRangeForAircraft(f.aircraft_icao)) return false;
-    if (f.distance_nm < minRangeForAircraft(f.aircraft_icao)) return false;
-
     if (flightTypeFilter && !matchesFlightType(flightTypeFilter, origApt, destApt, f.distance_nm)) return false;
 
     if (maxMinutes) {
@@ -493,12 +512,13 @@ async function handleRandomFlight(url, env) {
           const category = categoryForAircraft(acIcao, distNm);
 
           const airlineIcao = (f.airline?.icao || '').toUpperCase();
-          const airlineName = f.airline?.name || CACHE.airlinesByIcao[airlineIcao]?.name || 'Commercial Airline';
+          const airlineRec = CACHE.airlinesByCode[airlineIcao];
+          const airlineName = f.airline?.name || airlineRec?.name || 'Commercial Airline';
           const rawNum = (f.number || '').replace(/\s+/g, '');
           const digits = rawNum.replace(/\D+/g, '') || String(Math.floor(100 + Math.random() * 899));
           const callsign = (f.callSign || `${airlineIcao || 'FLT'}${digits}`).toUpperCase();
           const prefix = callsign.replace(/[0-9]/g, '').slice(0, 3);
-          const voiceBase = CACHE.airlinesByIcao[airlineIcao]?.callsign || CACHE.airlinesByIcao[prefix]?.callsign || airlineName.toUpperCase();
+          const voiceBase = airlineRec?.callsign || CACHE.airlinesByCode[prefix]?.callsign || airlineName.toUpperCase();
 
           const candidate = {
             callsign,
@@ -540,81 +560,98 @@ async function handleRandomFlight(url, env) {
     } catch {}
   }
 
-  // 2. Filtered hub-pair fallback (respects airline, aircraft range, category, type, distance, duration)
+  // 2. Real OpenFlights routes.dat fallback (never fabricates fake airline routes)
   if (!flight) {
-    const depPool = origin ? [origin] : originRegion && HUBS_BY_REGION[originRegion] ? HUBS_BY_REGION[originRegion] : ALL_HUBS;
-    const arrPool = destFilter ? [destFilter] : destRegion && HUBS_BY_REGION[destRegion] ? HUBS_BY_REGION[destRegion] : ALL_HUBS;
-    const fallbackCandidates = [];
+    await ensureRoutes();
+    const candidates = [];
 
-    const chosenAirlineIcao = airlineFilter.length
-      ? airlineFilter[Math.floor(Math.random() * airlineFilter.length)]
-      : 'DAL';
-    const airlineRec = CACHE.airlinesByIcao[chosenAirlineIcao] || {
-      icao: chosenAirlineIcao,
-      name: chosenAirlineIcao,
-      callsign: chosenAirlineIcao,
-    };
+    for (const r of CACHE.routes || []) {
+      if (origin && r.dep_icao !== origin) continue;
+      if (destFilter && r.arr_icao !== destFilter) continue;
+      if (airlineFilter.length && !airlineFilter.includes(r.airline_icao)) continue;
 
-    for (const o of depPool) {
-      const origApt = CACHE.airports[o];
-      if (!origApt) continue;
-      for (const d of arrPool) {
-        if (o === d) continue;
-        const destApt = CACHE.airports[d];
-        if (!destApt) continue;
+      const origApt = CACHE.airports[r.dep_icao];
+      const destApt = CACHE.airports[r.arr_icao];
+      if (!origApt || !destApt) continue;
+      if (originRegion && origApt.region !== originRegion) continue;
+      if (destRegion && destApt.region !== destRegion) continue;
 
-        const distNm = haversineNm(origApt.lat, origApt.lon, destApt.lat, destApt.lon);
-        if (distNm < 45) continue;
+      const distNm = haversineNm(origApt.lat, origApt.lon, destApt.lat, destApt.lon);
+      if (distNm < 45) continue;
 
-        const acIcao = pickAircraftForRoute(distNm, aircraftFilter, categoryFilter);
-        if (!acIcao) continue;
+      const airMins = Math.round((distNm / 445) * 60);
+      const blockMins = airMins + 30;
 
-        const airMins = Math.round((distNm / 445) * 60);
-        const blockMins = airMins + 30;
-        const num = String(Math.floor(100 + Math.random() * 899));
-
-        const candidate = {
-          callsign: `${airlineRec.icao}${num}`,
-          flight_number: num,
-          telephony: `${airlineRec.callsign} ${num}`,
-          airline_icao: airlineRec.icao,
-          airline_name: airlineRec.name,
-          aircraft_icao: acIcao,
-          aircraft_name: acIcao,
-          category: categoryForAircraft(acIcao, distNm),
-          flight_type: origApt.country === destApt.country ? 'Domestic' : distNm >= 2500 ? 'Transcontinental' : 'International',
-          distance_nm: distNm,
-          block_minutes: blockMins,
-          air_minutes: airMins,
-          source: 'fallback_hub_pair',
-          origin_icao: o,
-          origin_name: origApt.name || o,
-          origin_city: origApt.city || o,
-          origin_region: origApt.region,
-          origin_lat: origApt.lat,
-          origin_lon: origApt.lon,
-          origin_elev: Math.round(origApt.elevation || 0),
-          origin_rwy: 'AUTO',
-          dest_icao: d,
-          dest_name: destApt.name || d,
-          dest_city: destApt.city || d,
-          dest_region: destApt.region,
-          dest_lat: destApt.lat,
-          dest_lon: destApt.lon,
-          dest_elev: Math.round(destApt.elevation || 0),
-          dest_rwy: 'AUTO',
-        };
-        if (matches(candidate, origApt, destApt)) fallbackCandidates.push(candidate);
+      if (flightTypeFilter && !matchesFlightType(flightTypeFilter, origApt, destApt, distNm)) continue;
+      if (maxMinutes) {
+        const tol = Math.min(90, Math.max(30, Math.round(maxMinutes * 0.25)));
+        if (blockMins < maxMinutes - tol || blockMins > maxMinutes + tol) continue;
       }
+      if (maxDistance) {
+        const tol = Math.min(600, Math.max(150, Math.round(maxDistance * 0.25)));
+        if (distNm < maxDistance - tol || distNm > maxDistance + tol) continue;
+      }
+
+      // Only use aircraft actually listed on this route in routes.dat
+      let acIcao = null;
+      if (aircraftFilter.length) {
+        const matchingAc = r.equip.filter((e) => aircraftFilter.includes(e));
+        if (!matchingAc.length) continue;
+        acIcao = matchingAc[Math.floor(Math.random() * matchingAc.length)];
+      } else if (categoryFilter.length) {
+        const matchingCat = r.equip.filter((e) => categoryFilter.includes(categoryForAircraft(e, distNm).toLowerCase()));
+        if (!matchingCat.length) continue;
+        acIcao = matchingCat[Math.floor(Math.random() * matchingCat.length)];
+      } else {
+        acIcao = r.equip.length
+          ? r.equip[Math.floor(Math.random() * r.equip.length)]
+          : (distNm >= 2600 ? 'B789' : 'B738');
+      }
+
+      candidates.push({ r, origApt, destApt, distNm, airMins, blockMins, acIcao });
     }
 
-    if (fallbackCandidates.length) {
-      flight = fallbackCandidates[Math.floor(Math.random() * fallbackCandidates.length)];
+    if (candidates.length) {
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const airlineRec = CACHE.airlinesByCode[pick.r.airline_icao];
+      const num = String(Math.floor(100 + Math.random() * 899));
+
+      flight = {
+        callsign: `${airlineRec.icao}${num}`,
+        flight_number: num,
+        telephony: `${airlineRec.callsign} ${num}`,
+        airline_icao: airlineRec.icao,
+        airline_name: airlineRec.name,
+        aircraft_icao: pick.acIcao,
+        aircraft_name: pick.acIcao,
+        category: categoryForAircraft(pick.acIcao, pick.distNm),
+        flight_type: pick.origApt.country === pick.destApt.country ? 'Domestic' : pick.distNm >= 2500 ? 'Transcontinental' : 'International',
+        distance_nm: pick.distNm,
+        block_minutes: pick.blockMins,
+        air_minutes: pick.airMins,
+        source: 'openflights_fallback',
+        origin_icao: pick.r.dep_icao,
+        origin_name: pick.origApt.name || pick.r.dep_icao,
+        origin_city: pick.origApt.city || pick.r.dep_icao,
+        origin_region: pick.origApt.region,
+        origin_lat: pick.origApt.lat,
+        origin_lon: pick.origApt.lon,
+        origin_elev: Math.round(pick.origApt.elevation || 0),
+        origin_rwy: 'AUTO',
+        dest_icao: pick.r.arr_icao,
+        dest_name: pick.destApt.name || pick.r.arr_icao,
+        dest_city: pick.destApt.city || pick.r.arr_icao,
+        dest_region: pick.destApt.region,
+        dest_lat: pick.destApt.lat,
+        dest_lon: pick.destApt.lon,
+        dest_elev: Math.round(pick.destApt.elevation || 0),
+        dest_rwy: 'AUTO',
+      };
     }
   }
 
   if (!flight) {
-    return jsonResponse({ error: 'No matching flights found' }, 404);
+    return jsonResponse({ error: 'No matching real-world route found' }, 404);
   }
 
   const [originMetar, destMetar] = await Promise.all([
