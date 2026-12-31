@@ -253,7 +253,7 @@
     <div class="leading-tight">
       <div class="flex items-center gap-2">
         <h1 class="text-sm font-bold tracking-wider text-text">DIRECTTO</h1>
-        <span id="app-version" class="font-mono text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-shell border border-border text-muted">v0.2.5-beta</span>
+        <span id="app-version" class="font-mono text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-shell border border-border text-muted">v0.2.6-beta</span>
       </div>
       <p class="text-[9px] font-mono tracking-widest text-muted uppercase">Based on real-world flights database</p>
     </div>
@@ -728,7 +728,7 @@
 
   <script>
     const API_BASE =
-  location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
     ? 'http://localhost:8080'
     : location.origin;
     const PREFS_KEY = 'directto_prefs_v1';
